@@ -125,6 +125,7 @@ public class WasatchSegmentationGeometry {
 		description += "GeoJSON contains one trace per subsection with its own properties; pair measurements are attached to connector features.\n";
 		description += "Pair maps show subsection endpoint-strike axes (blue/green dashed), their bisector (cyan dashed), and a right-angle marker.\n";
 		description += "Thick yellow-green lines mark the trace portions evaluated for overlap stepover distance.\n";
+		description += "Detailed pair maps show surrounding subsection traces as thin light-gray lines.\n";
 		description += "Virginia Street overview and individual pair maps include its internal boundary and all nearby Wasatch subsection pairs within the 15 km candidate cutoff.\n";
 		description += "Probability CSVs and connector GeoJSON properties include both draft coefficient sets.\n"
 				+"Non-overlapping pairs multiply gap and lateral-offset probabilities; qualifying bends multiply all applicable distance terms.\n"
@@ -198,11 +199,19 @@ public class WasatchSegmentationGeometry {
 				minLon = Math.min(minLon, location.lon); maxLon = Math.max(maxLon, location.lon);
 			}
 		}
+		boolean showContext = showStrikeGuides || prefix.contains("_pair_");
 		GeographicMapMaker map = new GeographicMapMaker(new Region(
-				new Location(minLat-0.03, minLon-0.05), new Location(maxLat+0.03, maxLon+0.05)), usedSections);
+				new Location(minLat-0.03, minLon-0.05), new Location(maxLat+0.03, maxLon+0.05)),
+				showContext ? sections : usedSections);
 		map.setWritePDFs(false); map.setWriteGeoJSON(false);
 		map.setFillSurfaces(false); map.setSectOutlineChar(null);
-		map.setSectTraceChar(new PlotCurveCharacterstics(PlotLineType.SOLID, 2f, Color.BLACK));
+		PlotCurveCharacterstics selectedTraceStyle = new PlotCurveCharacterstics(PlotLineType.SOLID, 3f, Color.BLACK);
+		if (showContext) {
+			map.setSectTraceChar(new PlotCurveCharacterstics(PlotLineType.SOLID, 0.75f, new Color(215, 215, 215)));
+			map.setSectHighlights(usedSections, selectedTraceStyle);
+		} else {
+			map.setSectTraceChar(selectedTraceStyle);
+		}
 		Set<Location> boundaries = new LinkedHashSet<>();
 		for (FaultSection section : usedSections) {
 			for (Location endpoint : Arrays.asList(section.getFaultTrace().first(), section.getFaultTrace().last()))
@@ -213,7 +222,7 @@ public class WasatchSegmentationGeometry {
 		List<LocationList> lines = new ArrayList<>();
 		List<PlotCurveCharacterstics> styles = new ArrayList<>();
 		PlotCurveCharacterstics overlapStyle =
-				new PlotCurveCharacterstics(PlotLineType.SOLID, 5f, new Color(125, 180, 30));
+				new PlotCurveCharacterstics(PlotLineType.SOLID, 7.5f, new Color(125, 180, 30));
 		if (showStrikeGuides) {
 			Measurements pair = measurements.get(0);
 			if (pair.first.parentID != pair.second.parentID) {
@@ -255,6 +264,10 @@ public class WasatchSegmentationGeometry {
 			legend.add(new PlotCurveCharacterstics(i == 4 ? PlotLineType.DASHED : PlotLineType.SOLID,
 					i >= 3 ? 3.5f : 2.5f, colors[i]));
 		legend.add(new PlotCurveCharacterstics(PlotSymbol.SQUARE, 7f, Color.BLACK));
+		if (showContext) {
+			legend.add(selectedTraceStyle);
+			legendLabels.add("Selected subsections");
+		}
 		if (hasOverlapHighlight) {
 			legend.add(overlapStyle);
 			legendLabels.add("Trace within overlap");
