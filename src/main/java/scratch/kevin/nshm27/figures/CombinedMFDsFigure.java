@@ -436,6 +436,16 @@ public class CombinedMFDsFigure {
 							}
 						}
 						
+						if (interfaceOnly && !mapRegion) {
+							// add 2012
+							IncrementalMagFreqDist incr2012 = PriorModelMFDLoader2012.getInterfaceIncremental(seisReg, refMFD);
+							EvenlyDiscretizedFunc cml2012 = incr2012.getCumRateDistWithOffset();
+							
+							incrFuncs.add(incr2012);
+							cmlFuncs.add(cml2012);
+							chars.add(new PlotCurveCharacterstics(PlotLineType.DASHED, 3f, PRIOR_2012_COLOR));
+						}
+						
 						// locate uncertainties
 						BranchRegionalMFDs regMFDs = sol.requireModule(BranchRegionalMFDs.class);
 						RegionsOfInterest roi = sol.getRupSet().requireModule(RegionsOfInterest.class);

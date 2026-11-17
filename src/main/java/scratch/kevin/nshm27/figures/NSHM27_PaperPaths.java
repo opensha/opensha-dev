@@ -100,6 +100,8 @@ public class NSHM27_PaperPaths {
 	
 	public static Color OBS_RATE_COLOR = Colors.tab_brown.darker();
 	
+	public static Color PRIOR_2012_COLOR = Colors.tab_purple.darker();
+	
 	public static Color darker(Color color) {
 		return color.darker();
 	}
