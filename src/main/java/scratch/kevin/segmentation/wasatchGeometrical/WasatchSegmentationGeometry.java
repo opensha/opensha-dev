@@ -24,11 +24,14 @@ import org.opensha.commons.geo.Location;
 import org.opensha.commons.geo.LocationList;
 import org.opensha.commons.geo.Region;
 import org.opensha.commons.geo.LocationUtils;
+import org.opensha.commons.geo.json.FeatureProperties;
 import org.opensha.commons.data.CSVFile;
 import org.opensha.commons.gui.plot.GeographicMapMaker;
 import org.opensha.commons.gui.plot.PlotCurveCharacterstics;
 import org.opensha.commons.gui.plot.PlotLineType;
 import org.opensha.commons.gui.plot.PlotSymbol;
+import org.opensha.commons.mapping.gmt.elements.GMT_CPT_Files;
+import org.opensha.commons.util.cpt.CPT;
 import org.opensha.sha.earthquake.faultSysSolution.ruptures.util.FaultTraceSegmentationGeometry;
 import org.opensha.sha.earthquake.faultSysSolution.ruptures.util.FaultTraceSegmentationGeometryDiagnostics;
 import org.opensha.sha.earthquake.faultSysSolution.ruptures.util.FaultTraceSegmentationGeometry.Connector;
@@ -103,6 +106,7 @@ public class WasatchSegmentationGeometry {
 			}
 		}
 		write(outputDir, "wasatch", sections, all);
+		writeBendMap(outputDir, sections, all);
 		write(outputDir, "malad", matchingSections(sections, "Malad"), malad);
 		write(outputDir, "provo_nephi", matchingSections(sections, "Provo", "Nephi"), provoNephi);
 		writeDetailedPairs(outputDir, "provo_nephi", sections, provoNephi);
@@ -126,6 +130,8 @@ public class WasatchSegmentationGeometry {
 		description += "Pair maps show subsection endpoint-strike axes (blue/green dashed), their bisector (cyan dashed), and a right-angle marker.\n";
 		description += "Thick yellow-green lines mark the trace portions evaluated for overlap stepover distance.\n";
 		description += "Detailed pair maps show surrounding subsection traces as thin light-gray lines.\n";
+		description += "wasatch_bend_angles.png shows every internal subsection boundary, including bends below the "
+				+"threshold. Dot colors saturate at 90 degrees; CSV and GeoJSON retain the full angles.\n";
 		description += "Virginia Street overview and individual pair maps include its internal boundary and all nearby Wasatch subsection pairs within the 15 km candidate cutoff.\n";
 		description += "Probability CSVs and connector GeoJSON properties include both draft coefficient sets.\n"
 				+"Non-overlapping pairs multiply gap and lateral-offset probabilities; qualifying bends multiply all applicable distance terms.\n"
@@ -140,6 +146,47 @@ public class WasatchSegmentationGeometry {
 
 	private static boolean wasatch(FaultSection section) {
 		return section.getSectionName().toLowerCase(Locale.ROOT).contains("wasatch");
+	}
+
+	private static void writeBendMap(File outputDir, List<FaultSection> sections, List<Measurements> measurements)
+			throws Exception {
+		List<Location> locations = new ArrayList<>();
+		List<Double> angles = new ArrayList<>();
+		List<FeatureProperties> properties = new ArrayList<>();
+		CSVFile<String> csv = new CSVFile<>(true);
+		csv.addLine("first_id", "second_id", "first_name", "second_name", "bend_angle_deg", "bend_transition_defined");
+		for (Measurements m : measurements) {
+			if (m.first.parentID != m.second.parentID) continue;
+			Connector ends = m.closestEndConnector;
+			Location boundary = ends.lengthKm == 0d ? ends.firstLocation
+					: LocationUtils.location(ends.firstLocation,
+							LocationUtils.azimuthRad(ends.firstLocation, ends.secondLocation), ends.horizontalDistanceKm*0.5);
+			locations.add(boundary);
+			angles.add(m.bendAngleDegrees);
+			FeatureProperties props = new FeatureProperties();
+			props.set("first_id", m.first.sectionID);
+			props.set("second_id", m.second.sectionID);
+			props.set("first_name", m.first.name);
+			props.set("second_name", m.second.name);
+			props.set("bend_angle_deg", m.bendAngleDegrees);
+			props.set("bend_transition_defined", m.bendTransitionDefined);
+			properties.add(props);
+			csv.addLine(""+m.first.sectionID, ""+m.second.sectionID, m.first.name, m.second.name,
+					""+m.bendAngleDegrees, ""+m.bendTransitionDefined);
+		}
+		CPT cpt = GMT_CPT_Files.SEQUENTIAL_BATLOW_UNIFORM.instance().rescale(0d, 90d);
+		cpt.setAboveMaxColor(cpt.getMaxColor());
+		GeographicMapMaker map = new GeographicMapMaker(sections);
+		map.setWritePDFs(false);
+		map.setWriteGeoJSON(true);
+		map.setFillSurfaces(false);
+		map.setSectOutlineChar(null);
+		map.setSectTraceChar(new PlotCurveCharacterstics(PlotLineType.SOLID, 1.5f, Color.GRAY));
+		map.plotScatterScalars(locations, angles, cpt, "Bend angle (degrees; colors saturate at 90)");
+		map.setScatterSymbol(PlotSymbol.FILLED_CIRCLE, 7f, PlotSymbol.CIRCLE, Color.BLACK);
+		map.setScatterProperties(properties);
+		map.plot(outputDir, "wasatch_bend_angles", "Wasatch subsection bend angles", 1200);
+		csv.writeToFile(new File(outputDir, "wasatch_bend_angles.csv"));
 	}
 
 	private static List<FaultSection> matchingSections(List<FaultSection> sections, String... matches) {
