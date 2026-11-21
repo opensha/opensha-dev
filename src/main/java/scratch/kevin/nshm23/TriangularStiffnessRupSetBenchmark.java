@@ -30,8 +30,8 @@ import com.google.gson.GsonBuilder;
 
 /**
  * Standalone, cold-cache NSHM23 rupture-set experiment. Run each arm in a fresh
- * JVM with the same resource limits. The extra rectangular/cap=0 arm separates
- * the effect of removing the rectangular self-stiffness cap from triangulation.
+ * JVM with the same resource limits. Explicit Stirling/AUTO repeats check the
+ * refactor, while uncapped/capped triangles isolate the self-stiffness cap.
  * No computational caches are read or written; ordinary input data are retained.
  */
 public class TriangularStiffnessRupSetBenchmark extends NSHM23_InvConfigFactory {
@@ -75,10 +75,16 @@ public class TriangularStiffnessRupSetBenchmark extends NSHM23_InvConfigFactory 
 			System.out.println("Prepared " + sections.size() + " sections and " + patches + " patches");
 			RupSetConfig config = new CoulombRupSetConfig(sections, fm.getFilePrefix().toLowerCase(),
 					branch.requireValue(RupSetScalingRelationship.class)) {
-				@Override public SubSectStiffnessCalculator getStiffnessCalc() { return stiffness; }
+				@Override
+				public SubSectStiffnessCalculator getStiffnessCalc() {
+					return stiffness;
+				}
 				// The base implementation supplies a global default for null, so override
 				// the accessor as well as disabling automatic cache writes.
-				@Override protected File getCacheDir() { return null; }
+				@Override
+				protected File getCacheDir() {
+					return null;
+				}
 			};
 			config.setAutoCache(false);
 			// Reuse this fresh in-memory calculator in the factory's branch update.
@@ -101,18 +107,24 @@ public class TriangularStiffnessRupSetBenchmark extends NSHM23_InvConfigFactory 
 
 	public static void main(String[] args) throws IOException {
 		if (args.length != 3)
-			throw new IllegalArgumentException("Usage: <legacy|triangles|rectangle_cap0> <output-dir> <threads>");
+			throw new IllegalArgumentException("Usage: <stirling|auto|triangles_uncapped|triangles_capped|"
+					+"legacy|triangles|rectangle_cap0> <output-dir> <threads>");
 		Path output = Path.of(args[1]).toAbsolutePath();
 		Files.createDirectories(output);
 		if (Files.exists(output.resolve("rupture_set.zip")))
 			throw new IllegalStateException("Refusing to overwrite a completed experiment: " + output);
 		PatchGenerationStrategy strategy = switch (args[0]) {
-			case "legacy", "rectangle_cap0" -> PatchGenerationStrategy.AUTO;
-			case "triangles" -> PatchGenerationStrategy.TRIANGULAR;
+			case "legacy", "stirling", "rectangle_cap0" -> PatchGenerationStrategy.STIRLING_FILL_OVERLAP;
+			case "auto" -> PatchGenerationStrategy.AUTO;
+			case "triangles", "triangles_uncapped", "triangles_capped" -> PatchGenerationStrategy.TRIANGULAR;
 			default -> throw new IllegalArgumentException("Unknown arm: " + args[0]);
 		};
 		int threads = Integer.parseInt(args[2]);
-		var experiment = new TriangularStiffnessRupSetBenchmark(output, strategy, args[0].equals("legacy") ? 1d : 0d);
+		double cap = switch (args[0]) {
+			case "legacy", "stirling", "auto", "triangles_capped" -> 1d;
+			default -> 0d;
+		};
+		var experiment = new TriangularStiffnessRupSetBenchmark(output, strategy, cap);
 		var metrics = experiment.metrics;
 		metrics.put("arm", args[0]);
 		metrics.put("start_utc", Instant.now().toString());
