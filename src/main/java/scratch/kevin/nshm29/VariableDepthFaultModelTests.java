@@ -28,6 +28,7 @@ import org.opensha.commons.gui.plot.GeographicMapMaker;
 import org.opensha.commons.util.FaultUtils;
 import org.opensha.sha.earthquake.faultSysSolution.reports.plots.SectBySectDetailPlots;
 import org.opensha.sha.earthquake.faultSysSolution.ruptures.util.GeoJSONFaultReader;
+import org.opensha.sha.earthquake.faultSysSolution.ruptures.util.SectionDistanceAzimuthCalculator;
 import org.opensha.sha.earthquake.faultSysSolution.util.SubSectionBuilder;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm23.logicTree.NSHM23_DeformationModels;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm23.logicTree.NSHM23_FaultModels;
@@ -70,8 +71,10 @@ public class VariableDepthFaultModelTests {
 		Region region = NSHM23_RegionLoader.loadFullConterminousWUS();
 
 		GeographicMapMaker.GEOJSON_DEFAULT_SURF_OPACITY = 0.5;
-		SectBySectDetailPlots.writeParentSectsMap(outputDir, "fault_sections_map", mappedSects, region);
-		SectBySectDetailPlots.writeParentSectsMap(outputDir, "fault_subsections_map", subSects, region);
+		SectBySectDetailPlots.writeParentSectsMap(outputDir, "fault_sections_map", mappedSects, region,
+				new SectionDistanceAzimuthCalculator(mappedSects));
+		SectBySectDetailPlots.writeParentSectsMap(outputDir, "fault_subsections_map", subSects, region,
+				new SectionDistanceAzimuthCalculator(subSects));
 		
 		// try building patches
 		System.out.println("Building patches for "+subSects.size()+" subsections");
