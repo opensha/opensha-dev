@@ -57,6 +57,7 @@ import org.opensha.sha.earthquake.param.MagDependentAperiodicityOptions;
 import org.opensha.sha.earthquake.param.MagDependentAperiodicityParam;
 import org.opensha.sha.earthquake.param.ProbabilityModelOptions;
 import org.opensha.sha.earthquake.param.ProbabilityModelParam;
+import org.opensha.sha.earthquake.param.RuptureGainTypeOptions;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm23.timeDependence.TimeDependentReportPageGen;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm23.logicTree.NSHM23_FaultModels;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm23.timeDependence.DOLE_SubsectionMapper.PaleoMappingAlgorithm;
@@ -117,7 +118,7 @@ public class LongTermTD_2027_Analyses {
 			int histOpenIntYear, FSS_ProbabilityModels probModChoice, AperiodicityModels aperModelChoice, RenewalModels 
 			renewalModelChoice, BPTAveragingTypeOptions averagingChoice, PaleoMappingAlgorithm paleoMapping, 
 			DataToInclude paleoDataToInclude, String referenceDir, String titleString, String infoString,
-			boolean includeUCERF3_Comp) {
+			boolean includeUCERF3_Comp, RuptureGainTypeOptions rupGainTypeChoice, double biasCorrection) {
 		
 		if(referenceDir==null)
 			referenceDir = outputDir; // this will only make ratio plots but not show them in index.html
@@ -136,6 +137,8 @@ public class LongTermTD_2027_Analyses {
 			u3ProbModel.setSaveDebugInfo(true);
 			u3ProbModel.setRenewalModelChoice(renewalModelChoice);
 			u3ProbModel.setAveragingTypeChoice(averagingChoice);
+			u3ProbModel.setRuptureGainTypeChoice(rupGainTypeChoice);
+			u3ProbModel.setBiasCorrection(biasCorrection);
 			
 //			// REMOVE FOLLOWING METHOD IF JAMIE'S TEST IS NO GOOD
 //			double[] aveCondRecurIntervalForFltSysRupsAlt = TimeDepUtils.testJamieAveCondRecurIntervalForFltSysRups(erf.getSolution());
@@ -189,6 +192,7 @@ public class LongTermTD_2027_Analyses {
 				u3pm.setSaveDebugInfo(true);
 				u3pm.setRenewalModelChoice(renewalModelChoice);
 				u3pm.setAveragingTypeChoice(averagingChoice);
+				u3pm.setRuptureGainTypeChoice(rupGainTypeChoice);
 			} 
 			else if (probModelU3 instanceof WG02_ProbabilityModel) {
 				((WG02_ProbabilityModel)probModelU3).setAperiodicityModelChoice(aperModelChoice); // this throws exception if non applicable choice?
@@ -408,6 +412,7 @@ public class LongTermTD_2027_Analyses {
 //		String referenceDir = rootDir+"ReferenceModel/";
 		String referenceName = "NSHM27_BranchAve";
 		String referenceDir = rootDir+referenceName+"/";
+		RuptureGainTypeOptions rupGainTypeChoice = RuptureGainTypeOptions.U3;
 		int startYear = 2027;
 		int duration = 30; 
 		int histOpenIntYear = 1875;
@@ -418,27 +423,90 @@ public class LongTermTD_2027_Analyses {
 		PaleoMappingAlgorithm paleoMapping = PaleoMappingAlgorithm.NEIGHBORING_SECTS;
 		DataToInclude paleoDataToInclude = DataToInclude.HIST_RUPS_ONLY;
 		boolean includeUCERF3_Comp = false;
+		double biasCorrection = 1.0;
 		
-//		// NSHM 2027 Branch Averaged
-		outputDir = referenceDir;
-		titleString = "NSHM 2027 Branch Averaged TD Model (Preliminary)";
-		infoString = "This applies the preliminary branch-averaged model (BPT and Weibull coupled with all aperidocity branches) and includes comparisons to UCERF3.";
-		probModChoice = FSS_ProbabilityModels.NSHM27_BRANCH_AVE;
-		includeUCERF3_Comp = true;
+//		// BPT with Middle Aperiodicity & Bias correction
+		outputDir = rootDir+"BPT_MiddleAperiodicity_TempTest"; // _Alt1GainTest
+		referenceDir = rootDir+"BPT_MiddleAperiodicity";
+		titleString = "BPT and Middle Aperiodicity Model";
+		infoString = "This applies BPT with Middle Aperiodicity (default values for other parameters). ";
+		probModChoice = FSS_ProbabilityModels.UCERF3_METHOD;
+		renewalModelChoice = RenewalModels.BPT;
+		aperModelChoice = AperiodicityModels.NSHM27_MIDDLE;
+		includeUCERF3_Comp=false;
 		generateReportPage(outputDir,  fss_fileNameWithPath,  startYear,  duration, 
 				 histOpenIntYear,  probModChoice,  aperModelChoice,  
 				renewalModelChoice,  averagingChoice, paleoMapping,  paleoDataToInclude,  
-				null, titleString, infoString, includeUCERF3_Comp);
-		// add min/max M≥5 gains to parent file
-		ArrayList<File> fileList = new ArrayList<File>();
-		fileList.add(new File(rootDir+"BPT_LowAperiodicity/parentSectionData.csv"));
-		fileList.add(new File(rootDir+"BPT_MiddleAperiodicity/parentSectionData.csv"));
-		fileList.add(new File(rootDir+"BPT_HighAperiodicity/parentSectionData.csv"));
-		fileList.add(new File(rootDir+"Weibull_LowAperiodicity/parentSectionData.csv"));
-		fileList.add(new File(rootDir+"Weibull_MiddleAperiodicity/parentSectionData.csv"));
-		fileList.add(new File(rootDir+"Weibull_HighAperiodicity/parentSectionData.csv"));
-		addParentMinMaxGainToFile(new File(outputDir+"parentSectionData.csv"), fileList, 8);
+				referenceDir, titleString, infoString, includeUCERF3_Comp, rupGainTypeChoice,
+				biasCorrection);
 
+		
+//		// NSHM 2027 Branch Averaged
+//		outputDir = referenceDir;
+//		titleString = "NSHM 2027 Branch Averaged TD Model (Preliminary)";
+//		infoString = "This applies the preliminary branch-averaged model (BPT and Weibull coupled with all aperidocity branches) and includes comparisons to UCERF3.";
+//		probModChoice = FSS_ProbabilityModels.NSHM27_BRANCH_AVE;
+//		includeUCERF3_Comp = true;
+//		generateReportPage(outputDir,  fss_fileNameWithPath,  startYear,  duration, 
+//				 histOpenIntYear,  probModChoice,  aperModelChoice,  
+//				renewalModelChoice,  averagingChoice, paleoMapping,  paleoDataToInclude,  
+//				null, titleString, infoString, includeUCERF3_Comp);
+		// add min/max M≥5 gains to parent file
+//		ArrayList<File> fileList = new ArrayList<File>();
+//		fileList.add(new File(rootDir+"BPT_LowAperiodicity/parentSectionData.csv"));
+//		fileList.add(new File(rootDir+"BPT_MiddleAperiodicity/parentSectionData.csv"));
+//		fileList.add(new File(rootDir+"BPT_HighAperiodicity/parentSectionData.csv"));
+//		fileList.add(new File(rootDir+"Weibull_LowAperiodicity/parentSectionData.csv"));
+//		fileList.add(new File(rootDir+"Weibull_MiddleAperiodicity/parentSectionData.csv"));
+//		fileList.add(new File(rootDir+"Weibull_HighAperiodicity/parentSectionData.csv"));
+//		addParentMinMaxGainToFile(new File(outputDir+"parentSectionData.csv"), fileList, 8);
+
+//		// BPT with Middle Aperiodicity Alt Gain Tests
+////		duration = 1; 
+//		rupGainTypeChoice = RuptureGainTypeOptions.RATE;
+//		outputDir = rootDir+"BPT_MiddleAperiodicity_Alt2GainTest"; // _Alt1GainTest
+//		referenceDir = rootDir+"BPT_MiddleAperiodicity";
+//		titleString = "BPT and Middle Aperiodicity Model";
+//		infoString = "This applies BPT with Middle Aperiodicity (default values for other parameters). ";
+//		probModChoice = FSS_ProbabilityModels.UCERF3_METHOD;
+//		renewalModelChoice = RenewalModels.BPT;
+//		aperModelChoice = AperiodicityModels.NSHM27_MIDDLE;
+//		includeUCERF3_Comp=true;
+//		generateReportPage(outputDir,  fss_fileNameWithPath,  startYear,  duration, 
+//				 histOpenIntYear,  probModChoice,  aperModelChoice,  
+//				renewalModelChoice,  averagingChoice, paleoMapping,  paleoDataToInclude,  
+//				referenceDir, titleString, infoString, includeUCERF3_Comp, rupGainTypeChoice);
+
+		
+//		// BPT with Middle Aperiodicity & Bias correction
+//		outputDir = rootDir+"BPT_MiddleAperiodicity_BiasCorrection1pt12_Test"; // _Alt1GainTest
+//		referenceDir = rootDir+"BPT_MiddleAperiodicity";
+//		titleString = "BPT and Middle Aperiodicity Model";
+//		infoString = "This applies BPT with Middle Aperiodicity (default values for other parameters). ";
+//		probModChoice = FSS_ProbabilityModels.UCERF3_METHOD;
+//		renewalModelChoice = RenewalModels.BPT;
+//		aperModelChoice = AperiodicityModels.NSHM27_MIDDLE;
+//		includeUCERF3_Comp=true;
+//		biasCorrection = 1.12;
+//		generateReportPage(outputDir,  fss_fileNameWithPath,  startYear,  duration, 
+//				 histOpenIntYear,  probModChoice,  aperModelChoice,  
+//				renewalModelChoice,  averagingChoice, paleoMapping,  paleoDataToInclude,  
+//				referenceDir, titleString, infoString, includeUCERF3_Comp, rupGainTypeChoice,
+//				biasCorrection);
+
+		
+////		// NSHM 2027 Branch Averaged Alt Gain Test
+//		outputDir = rootDir+"NSHM27_BranchAve_Alt1GainTest_2/";
+//		titleString = "NSHM 2027 Branch Averaged TD Model with Alt Gain Test1 2";
+//		infoString = "This applies the preliminary branch-averaged model (BPT and Weibull coupled with all aperidocity branches) and includes comparisons to UCERF3.";
+//		probModChoice = FSS_ProbabilityModels.NSHM27_BRANCH_AVE;
+//		includeUCERF3_Comp = true;
+//		generateReportPage(outputDir,  fss_fileNameWithPath,  startYear,  duration, 
+//				 histOpenIntYear,  probModChoice,  aperModelChoice,  
+//				renewalModelChoice,  averagingChoice, paleoMapping,  paleoDataToInclude,  
+//				referenceDir, titleString, infoString, includeUCERF3_Comp);
+
+		
 		// NSHM 2027 Branch Averaged BPT
 //		outputDir = rootDir+"NSHM27_BranchAveBPT/";
 //		titleString = "NSHM 2027 Branch Averaged TD Model - BPT";
@@ -1316,8 +1384,52 @@ public class LongTermTD_2027_Analyses {
 	}
 	
 	
+	public static void testPoissonCalc() {
+		System.out.println("Option 1:");
+		for(int i=-2; i<20;i++) {
+			double val = 1/Math.pow(10, i);
+			double pois = 1-Math.exp(-val);
+			double val2 = -Math.log(1-pois);
+			System.out.println(val+"\t"+(float)(val2/val)+"\t"+pois);
+		}
+		
+		System.out.println("Option 2:");
+		for(int i=-2; i<20;i++) {
+			double val = 1/Math.pow(10, i);
+			double pois;
+			if(val<1e-10)
+				pois = val;
+			else
+				pois = 1-Math.exp(-val);
+			
+			double val2;
+			if(pois<1e-10)
+				val2 = pois;
+			else
+				val2 = -Math.log(1-pois);
+			System.out.println(val+"\t"+(float)(val2/val)+"\t"+pois);
+		}
+		
+		System.out.println("Option 3:");
+		for(int i=-2; i<20;i++) {
+			double val = 1/Math.pow(10, i);
+			double pois = -Math.expm1(-val);
+			double val2 = -Math.log1p(-pois);
+			System.out.println(val+"\t"+(float)(val2/val)+"\t"+pois);
+		}
+
+		
+		
+
+	}
+	
 
 	public static void main(String[] args) {
+		
+//		TimeDependentReportPageGen.getNSHM23_WUS_SectRI_aveNormRI_Distibution();
+//		System.exit(0);
+		
+//		testPoissonCalc();   System.exit(0);
 		
 //		FaultSystemSolution test = FSS_Fetcher2023.getBranchAverageFull_FSS("/Users/field/Desktop/testFSS");
 //		System.exit(0);
@@ -1327,7 +1439,8 @@ public class LongTermTD_2027_Analyses {
 //		listParentSectionsThatContainStringInName("Peninsula",getFullPrefUS27_ERF());
 		
 	
-//		generatePreliminaryResults();
+		generatePreliminaryResults();
+		System.exit(0);
 		
 //		getFullPrefUS27_ERF();
 //		System.exit(0);
@@ -1590,8 +1703,8 @@ public class LongTermTD_2027_Analyses {
 
 		
 //		// FULL US2027 BPT SIMULTATIONS
-		TimeDepFaultSystemSolutionERF erf = getFullPrefUS27_ERF(full_FSS_fileName);
-		String aperSuffix ="";
+//		TimeDepFaultSystemSolutionERF erf = getFullPrefUS27_ERF(full_FSS_fileName);
+//		String aperSuffix ="";
 		// Alt Aper?
 //		UCERF3_ProbabilityModel u3ProbModel = (UCERF3_ProbabilityModel)erf.getProbabilityModel();
 //		u3ProbModel.setAperiodicityModelChoice(AperiodicityModels.NSHM27_LOW);
@@ -1599,28 +1712,65 @@ public class LongTermTD_2027_Analyses {
 //		u3ProbModel.setAperiodicityModelChoice(AperiodicityModels.NSHM27_HIGH);
 //		aperSuffix = "_aperHIGH";
 		
-		File parentDir = new File(rootDir+"bptSimulationsUS27_Test"+aperSuffix+"/");
-		if(!parentDir.exists()) 
-			parentDir.mkdir();
-		int numYrs = 50000;
-		for(int i=2; i<3;i++) {
-			File outputDir = new File(parentDir,"Run"+i+"_"+numYrs+"yrs"); 
-			long seed = 984087634+i*1000;
-			String inputFile=null;
-			if(i==1)
-				inputFile = rootDir+"poissonSimulationsUS27/Run1_1000000yrs/outputTimesinceLast.txt";
-			else
-				inputFile = rootDir+"bptSimulationsUS27/Run"+(i-1)+"_"+numYrs+"yrs/outputTimesinceLast.txt"; // make simulations consecutive
-			LongTermTD_Simulator.simulateEvents(erf, inputFile,"outputTimesinceLast.txt", numYrs, outputDir, 
-					seed, true, true, Double.NaN);
-			// use duplicated input file in case original changed
-			File inputFileCopy = new File(outputDir,"inputTimeSinceLastCopy.txt");
-			LongTermTD_Simulator.generateSimulationPlots(erf, inputFileCopy.toString(), numYrs, outputDir, true);	
-		}
+//		File parentDir = new File(rootDir+"bptSimulationsUS27"+aperSuffix+"/");
+//		if(!parentDir.exists()) 
+//			parentDir.mkdir();
+//		int numYrs = 50000;
+//		for(int i=1; i<2;i++) {
+//			File outputDir = new File(parentDir,"Run"+i+"_"+numYrs+"yrs"); 
+//			long seed = 984087634+i*1000;
+//			String inputFile=null;
+//			if(i==1)
+//				inputFile = rootDir+"poissonSimulationsUS27_TestAltGain/Run1_1000000yrs/outputTimesinceLast.txt";
+//			else
+//				inputFile = rootDir+"bptSimulationsUS27/Run"+(i-1)+"_"+numYrs+"yrs/outputTimesinceLast.txt"; // make simulations consecutive
+//			LongTermTD_Simulator.simulateEvents(erf, inputFile,"outputTimesinceLast.txt", numYrs, outputDir, 
+//					seed, true, true, Double.NaN);
+//			// use duplicated input file in case original changed
+//			File inputFileCopy = new File(outputDir,"inputTimeSinceLastCopy.txt");
+//			LongTermTD_Simulator.generateSimulationPlots(erf, inputFileCopy.toString(), numYrs, outputDir, true);	
+//		}
 		// do plots for multiple simulations
 //		LongTermTD_Simulator.sectPlotsForMultSimulations(rootDir+"bptSimulationsUS27/", "Run", "_"+numYrs+"yrs", 20, erf.getSolution(), numYrs);
 //		LongTermTD_Simulator.rupPlotsForMultSimulations(rootDir+"bptSimulationsUS27/", "Run", "_"+numYrs+"yrs", 20, erf, numYrs);
 	
+		
+////		// FULL US2027 BPT SIMULTATIONS Alt Rup Gain Tests
+//		RuptureGainTypeOptions rupGainTypeChoice = RuptureGainTypeOptions.RATE;
+//		TimeDepFaultSystemSolutionERF erf = getFullPrefUS27_ERF(full_FSS_fileName);
+//		UCERF3_ProbabilityModel u3ProbModel = (UCERF3_ProbabilityModel)erf.getProbabilityModel();
+//		u3ProbModel.setRuptureGainTypeChoice(rupGainTypeChoice);
+//		String aperSuffix ="";
+//		// Alt Aper?
+////		UCERF3_ProbabilityModel u3ProbModel = (UCERF3_ProbabilityModel)erf.getProbabilityModel();
+////		u3ProbModel.setAperiodicityModelChoice(AperiodicityModels.NSHM27_LOW);
+////		aperSuffix = "_aperLOW";
+////		u3ProbModel.setAperiodicityModelChoice(AperiodicityModels.NSHM27_HIGH);
+////		aperSuffix = "_aperHIGH";
+//		File parentDir = new File(rootDir+"bptSimulationsUS27_Rup"+rupGainTypeChoice.getFileSafeLabel()+aperSuffix+"/");
+//		if(!parentDir.exists()) 
+//			parentDir.mkdir();
+//		int numYrs = 50000;
+//		for(int i=1; i<2;i++) {
+//			File outputDir = new File(parentDir,"Run"+i+"_"+numYrs+"yrs"); 
+//			long seed = 984087634+i*1000;
+//			String inputFile=null;
+//			if(i==1)
+//				inputFile = rootDir+"poissonSimulationsUS27/Run1_1000000yrs/outputTimesinceLast.txt";
+//			else
+//				inputFile = parentDir+"/Run"+(i-1)+"_"+numYrs+"yrs/outputTimesinceLast.txt"; // make simulations consecutive
+//			LongTermTD_Simulator.simulateEvents(erf, inputFile,"outputTimesinceLast.txt", numYrs, outputDir, 
+//					seed, true, true, Double.NaN);
+//			// use duplicated input file in case original changed
+//			File inputFileCopy = new File(outputDir,"inputTimeSinceLastCopy.txt");
+//			LongTermTD_Simulator.generateSimulationPlots(erf, inputFileCopy.toString(), numYrs, outputDir, true);	
+//		}
+//		// do plots for multiple simulations
+////		LongTermTD_Simulator.sectPlotsForMultSimulations(rootDir+"bptSimulationsUS27/", "Run", "_"+numYrs+"yrs", 20, erf.getSolution(), numYrs);
+////		LongTermTD_Simulator.rupPlotsForMultSimulations(rootDir+"bptSimulationsUS27/", "Run", "_"+numYrs+"yrs", 20, erf, numYrs);
+
+		
+		
 		
 //		// POISSON SIMULATIONS
 //		TimeDepFaultSystemSolutionERF erf = getFullPrefUS27_ERF();
@@ -1641,8 +1791,10 @@ public class LongTermTD_2027_Analyses {
 
 
 		
-//		// TEST OF BIAS CORR - FULL US2027 BPT SIMULTATIONS - Implemented at "// HACK RIGHT HERE" in simulator
-//		TimeDepFaultSystemSolutionERF erf = getFullPrefUS27_ERF();
+//		// TEST OF BIAS CORR - FULL US2027 BPT SIMULTATIONS
+//		TimeDepFaultSystemSolutionERF erf = getFullPrefUS27_ERF(full_FSS_fileName);
+//		UCERF3_ProbabilityModel u3ProbModel = (UCERF3_ProbabilityModel)erf.getProbabilityModel();
+//		u3ProbModel.setBiasCorrection(1.12);
 //		String aperSuffix ="";
 //		// Alt Aper?
 ////		UCERF3_ProbabilityModel u3ProbModel = (UCERF3_ProbabilityModel)erf.getProbabilityModel();
@@ -1650,25 +1802,24 @@ public class LongTermTD_2027_Analyses {
 ////		aperSuffix = "_aperLOW";
 ////		u3ProbModel.setAperiodicityModelChoice(AperiodicityModels.NSHM27_HIGH);
 ////		aperSuffix = "_aperHIGH";
-//		
-//		File parentDir = new File(rootDir+"bptSimulationsUS27_BiasCorrTest"+aperSuffix+"/");
+//		File parentDir = new File(rootDir+"bptSimulationsUS27_BiasCorr1pt12_Test"+aperSuffix+"/");
 //		if(!parentDir.exists()) 
 //			parentDir.mkdir();
 //		int numYrs = 50000;
-//		for(int i=20; i<21;i++) {
+//		for(int i=1; i<2;i++) {
 //			File outputDir = new File(parentDir,"Run"+i+"_"+numYrs+"yrs"); 
 //			long seed = 984087634+i*1000;
 //			String inputFile=null;
 //			if(i==1)
 //				inputFile = rootDir+"poissonSimulationsUS27/Run1_1000000yrs/outputTimesinceLast.txt";
 //			else
-//				inputFile = rootDir+"bptSimulationsUS27_BiasCorrTest/Run"+(i-1)+"_"+numYrs+"yrs/outputTimesinceLast.txt"; // make simulations consecutive
+//				inputFile = rootDir+"bptSimulationsUS27_BiasCorr1pt12_Test/Run"+(i-1)+"_"+numYrs+"yrs/outputTimesinceLast.txt"; // make simulations consecutive
 //			LongTermTD_Simulator.simulateEvents(erf, inputFile,"outputTimesinceLast.txt", numYrs, outputDir, 
 //					seed, true, true, Double.NaN);
 //			LongTermTD_Simulator.generateSimulationPlots(erf, inputFile, numYrs, outputDir, true);	
 //		}
-//		LongTermTD_Simulator.sectPlotsForMultSimulations(rootDir+"bptSimulationsUS27_BiasCorrTest/", "Run", "_"+numYrs+"yrs", 10, erf.getSolution(), numYrs);
-//		LongTermTD_Simulator.rupPlotsForMultSimulations(rootDir+"bptSimulationsUS27_BiasCorrTest/", "Run", "_"+numYrs+"yrs", 10, erf, numYrs);
+////		LongTermTD_Simulator.sectPlotsForMultSimulations(rootDir+"bptSimulationsUS27_BiasCorrTest/", "Run", "_"+numYrs+"yrs", 10, erf.getSolution(), numYrs);
+////		LongTermTD_Simulator.rupPlotsForMultSimulations(rootDir+"bptSimulationsUS27_BiasCorrTest/", "Run", "_"+numYrs+"yrs", 10, erf, numYrs);
 
 		
 		// FULL US2027 BPT SIMULTATIONS WITH BPTAveragingTypeOptions.AVE_RI_AVE_TIME_SINCE

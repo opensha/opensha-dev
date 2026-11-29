@@ -1079,6 +1079,7 @@ public class LongTermTD_Simulator {
 		boolean aveRecurIntervals=true;
 		boolean aveNormTimeSinceLast=true;
 		double[] aveCondRecurIntervalForFltSysRups = null; // default is null
+		double biasCorr = 1.0;
 
 		if (probModel instanceof UCERF3_ProbabilityModel) {			// U3 calculation type
 			UCERF3_ProbabilityModel u3ProbModel = (UCERF3_ProbabilityModel)probModel;
@@ -1086,6 +1087,7 @@ public class LongTermTD_Simulator {
 			aveNormTimeSinceLast = u3ProbModel.getAveragingTypeChoice().isAveNTS();
 			u3ProbModel.setSaveDebugInfo(false); // safer in simulation mode
 			aveCondRecurIntervalForFltSysRups = u3ProbModel.getAveCondRecurIntervalForFltSysRups();
+			biasCorr = u3ProbModel.getBiasCorrection();
 		} else if (probModel instanceof WG02_ProbabilityModel) {
 //			WG02_ProbabilityModel wgProbModel = (WG02_ProbabilityModel)probModel; // not needed
 			aveRecurIntervals = true; 		// default value applied by WG02
@@ -1341,16 +1343,13 @@ public class LongTermTD_Simulator {
 				for(int s=0;s<erf.getNumFaultSystemSources();s++) {
 					int fltSysRupIndex = erf.getFltSysRupIndexForSource(s);
 					probGainForFaultSystemSource[s] = probModel.getProbabilityGain(fltSysRupIndex, currentTimeMillis, simDuration);
-// HACK RIGHT HERE
-//probGainForFaultSystemSource[s] /= 1.15;
-					
 				}
 
 				// now update totalRate and ruptureSampler (for all rups since start time changed)
 				for(int n=0; n<erf.getTotNumRups();n++) {
 					double probGain = probGainForFaultSystemSource[erf.getSrcIndexForNthRup(n)];
 					aveGainAtTime += probGain;
-					double newRate = longTermRateOfNthRups[n] * probGain;	// applied as a rate gain
+					double newRate = longTermRateOfNthRups[n] * probGain / biasCorr;	// applied as a rate gain
 					nthRupRandomSampler.set(n, newRate);
 				}				
 				
