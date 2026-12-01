@@ -215,35 +215,35 @@ public class HardcodedInversionFactoryRunner {
 //			branch.setValue(node);
 //		writeGridProv = true;
 
+////		LogicTreeBranch<LogicTreeNode> branch = NSHM27_LogicTree.buildDefault(
+////				NSHM27_SeismicityRegions.GNMI, TectonicRegionType.SUBDUCTION_INTERFACE, false);
 //		LogicTreeBranch<LogicTreeNode> branch = NSHM27_LogicTree.buildDefault(
-//				NSHM27_SeismicityRegions.GNMI, TectonicRegionType.SUBDUCTION_INTERFACE, false);
-		LogicTreeBranch<LogicTreeNode> branch = NSHM27_LogicTree.buildDefault(
- 				NSHM27_SeismicityRegions.GNMI, TectonicRegionType.ACTIVE_SHALLOW, false);
-		dirName += "-gnmi";
-//		NSHM27_LogicTree.INTERFACE_B_HINGED_WEIGHT = 1d;
-//		LogicTreeBranch<LogicTreeNode> branch = NSHM27_LogicTree.buildDefault(
-//				NSHM27_SeismicityRegions.AMSAM, TectonicRegionType.SUBDUCTION_INTERFACE, false);
-//		dirName += "-amsam";
-
-		if (branch.hasValue(NSHM27_InterfaceFaultModels.class) ) {
-			branch.setValue(NSHM27_InterfaceSeismicityMomentReduction.NONE);
-//			branch.setValue(NSHM27_InterfaceObsSeisDMAdjustment.AVERAGE);
-//			branch.setValue(NSHM27_InterfaceObsSeisDMAdjustment.SECTION_SPECIFIC);
-//			branch.setValue(NSHM27_InterfaceObsSeisDMAdjustment.EXTRAPOLATE);
-			branch.setValue(NSHM27_InterfaceMinSubSects.TWO);
-//			branch.setValue(NSHM27_InterfaceDeformationModels.Aggregated.LOW_COUPLING);
-			branch.setValue(NSHM27_InterfaceDeformationModels.Aggregated.PREF_COUPLING);
-//			branch.setValue(NSHM27_InterfaceDeformationModels.Aggregated.HIGH_COUPLING);
-//			branch.setValue(NSHM27_InterfaceCouplingDepthModels.DOUBLE_TAPER);
-			branch.setValue(NSHM27_InterfaceCouplingDepthModels.AVERAGE);
-		} else {
-			branch.setValue(NSHM27_CrustalDeformationModels.Aggregated.AVERAGE);
-		}
-//		branch.setValue(NSHM27_SeisRateModelBranch.AVERAGE);
-		branch.setValue(NSHM27_SeisRateModelBranch.PREFFERRED);
-		
-//		writeGridProv = false;
-		writeGridProv = true;
+// 				NSHM27_SeismicityRegions.GNMI, TectonicRegionType.ACTIVE_SHALLOW, false);
+//		dirName += "-gnmi";
+////		NSHM27_LogicTree.INTERFACE_B_HINGED_WEIGHT = 1d;
+////		LogicTreeBranch<LogicTreeNode> branch = NSHM27_LogicTree.buildDefault(
+////				NSHM27_SeismicityRegions.AMSAM, TectonicRegionType.SUBDUCTION_INTERFACE, false);
+////		dirName += "-amsam";
+//
+//		if (branch.hasValue(NSHM27_InterfaceFaultModels.class) ) {
+//			branch.setValue(NSHM27_InterfaceSeismicityMomentReduction.NONE);
+////			branch.setValue(NSHM27_InterfaceObsSeisDMAdjustment.AVERAGE);
+////			branch.setValue(NSHM27_InterfaceObsSeisDMAdjustment.SECTION_SPECIFIC);
+////			branch.setValue(NSHM27_InterfaceObsSeisDMAdjustment.EXTRAPOLATE);
+//			branch.setValue(NSHM27_InterfaceMinSubSects.TWO);
+////			branch.setValue(NSHM27_InterfaceDeformationModels.Aggregated.LOW_COUPLING);
+//			branch.setValue(NSHM27_InterfaceDeformationModels.Aggregated.PREF_COUPLING);
+////			branch.setValue(NSHM27_InterfaceDeformationModels.Aggregated.HIGH_COUPLING);
+////			branch.setValue(NSHM27_InterfaceCouplingDepthModels.DOUBLE_TAPER);
+//			branch.setValue(NSHM27_InterfaceCouplingDepthModels.AVERAGE);
+//		} else {
+//			branch.setValue(NSHM27_CrustalDeformationModels.Aggregated.AVERAGE);
+//		}
+////		branch.setValue(NSHM27_SeisRateModelBranch.AVERAGE);
+//		branch.setValue(NSHM27_SeisRateModelBranch.PREFFERRED);
+//		
+////		writeGridProv = false;
+//		writeGridProv = true;
 		
 //		double b = 1d;
 ////		double b = 0.5d;
