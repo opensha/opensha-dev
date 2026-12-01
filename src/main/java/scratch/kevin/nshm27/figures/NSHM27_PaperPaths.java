@@ -16,7 +16,7 @@ import net.mahdilamb.colormap.Colors;
 
 public class NSHM27_PaperPaths {
 	
-	public static final File PAPER_DIR =new File("/home/kevin/Documents/papers/2027_GNMI_AmSam_ERF/");
+	public static final File PAPER_DIR =new File("/home/kevin/Documents/papers/2027_GNMI_AmSam_ERF/papers-2027-nshm27-amsam-gnmi-erf/");
 	public static final File FIGURES_DIR =new File(PAPER_DIR, "Figures");
 	
 	public static final File INV_DIR = new File("/home/kevin/OpenSHA/fss_inversions/");
