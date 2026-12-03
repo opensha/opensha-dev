@@ -31,6 +31,7 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm23.logicTree.NSHM23_Scalin
 import org.opensha.sha.earthquake.rupForecastImpl.nshm23.logicTree.NSHM23_SegmentationModels;
 import org.opensha.sha.faultSurface.FaultSection;
 import org.opensha.sha.faultSurface.GeoJSONFaultSection;
+import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.PatchGenerationStrategy;
 
 import com.google.common.base.Preconditions;
 
@@ -322,7 +323,8 @@ public class SlipSamplingFigures {
 		
 		List<FaultSection> subSects = SubSectionBuilder.buildSubSects(sects);
 		
-		CoulombRupSetConfig rsConfig = new CoulombRupSetConfig(subSects, null, NSHM23_ScalingRelationships.LOGA_C4p2);
+		CoulombRupSetConfig rsConfig = new CoulombRupSetConfig(subSects, null,
+				NSHM23_ScalingRelationships.LOGA_C4p2, PatchGenerationStrategy.STIRLING_FILL_OVERLAP);
 		rsConfig.setMaxJumpDist(6d);
 		
 		return rsConfig.build(FaultSysTools.defaultNumThreads());
