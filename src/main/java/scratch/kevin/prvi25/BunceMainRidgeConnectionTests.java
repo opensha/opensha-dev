@@ -14,6 +14,7 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm23.logicTree.NSHM23_Scalin
 import org.opensha.sha.earthquake.rupForecastImpl.prvi25.logicTree.PRVI25_CrustalFaultModels;
 import org.opensha.sha.faultSurface.FaultSection;
 import org.opensha.sha.faultSurface.GeoJSONFaultSection;
+import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.PatchGenerationStrategy;
 
 import com.google.common.base.Preconditions;
 
@@ -48,7 +49,8 @@ public class BunceMainRidgeConnectionTests {
 		
 		List<FaultSection> subSects = SubSectionBuilder.buildSubSects(List.of(bunce5, mainRidge1));
 		
-		CoulombRupSetConfig config = new RuptureSets.CoulombRupSetConfig(subSects, "coulomb", NSHM23_ScalingRelationships.AVERAGE);
+		CoulombRupSetConfig config = new RuptureSets.CoulombRupSetConfig(subSects, "coulomb",
+				NSHM23_ScalingRelationships.AVERAGE, PatchGenerationStrategy.STIRLING_FILL_OVERLAP);
 		FaultSystemRupSet rupSet = config.build(1);
 		ClusterRuptures cRups = rupSet.requireModule(ClusterRuptures.class);
 		

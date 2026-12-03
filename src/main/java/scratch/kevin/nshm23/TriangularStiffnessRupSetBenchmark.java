@@ -74,7 +74,7 @@ public class TriangularStiffnessRupSetBenchmark extends NSHM23_InvConfigFactory 
 			metrics.put("patch_build_seconds", secondsSince(start));
 			System.out.println("Prepared " + sections.size() + " sections and " + patches + " patches");
 			RupSetConfig config = new CoulombRupSetConfig(sections, fm.getFilePrefix().toLowerCase(),
-					branch.requireValue(RupSetScalingRelationship.class)) {
+					branch.requireValue(RupSetScalingRelationship.class), strategy) {
 				@Override
 				public SubSectStiffnessCalculator getStiffnessCalc() {
 					return stiffness;
