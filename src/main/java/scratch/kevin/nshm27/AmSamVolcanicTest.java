@@ -43,7 +43,7 @@ public class AmSamVolcanicTest {
 
 	private static final TectonicRegionType VOLCANIC = TectonicRegionType.VOLCANIC;
 	private static final AttenRelRef VOLCANIC_GMM = AttenRelRef.USGS_HAWAII_2021_SHALLOW;
-	private static final double TOTAL_ANNUAL_RATE = 0.9;
+	private static final double TOTAL_ANNUAL_RATE = 0.090;
 	private static final double[] MAGNITUDES = { 5.05, 5.15, 5.25, 5.35 };
 	private static final int VS30 = 760;
 
@@ -115,10 +115,10 @@ public class AmSamVolcanicTest {
 
 	private static GridSourceList buildVolcanicSources(GriddedRegion gridRegion) throws IOException {
 		LocationList border = LocationList.of(
-				new Location(-12.57, 360d - 179.81),
-				new Location(-13.72, 360d - 168.97),
-				new Location(-15.12, 360d - 169.40),
-				new Location(-14.00, 360d - 173.25));
+				new Location(-14.01067706992236, 360d - 173.2345287261491),
+				new Location(-15.11117180477723, 360d - 169.4327058178779),
+				new Location(-13.72244799458922, 360d - 168.9895189881471),
+				new Location(-12.58634589143259, 360d - 172.805428118288));
 		Region polygon = new Region(border, BorderType.MERCATOR_LINEAR);
 		List<Integer> volcanicNodes = new ArrayList<>();
 		List<List<GriddedRupture>> ruptures = new ArrayList<>(gridRegion.getNodeCount());
