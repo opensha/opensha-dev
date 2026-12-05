@@ -1406,10 +1406,10 @@ public class MiscPlots {
 //		}
 //		makeModelMFD_Plots(regionList, true);
 		
-//		makeRegMFD_Plots(true);
+		makeRegMFD_Plots(true);
 		
-		makeMagAreaPlot(true);
-		makeSlipLengthPlot(11, 1000, true);
+//		makeMagAreaPlot(true);
+//		makeSlipLengthPlot(11, 1000, true);
 		
 //		makeMagAreaPlot_StableContinental(true);
 //		
