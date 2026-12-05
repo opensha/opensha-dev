@@ -52,6 +52,7 @@ import org.opensha.sha.faultSurface.GeoJSONFaultSection;
 import org.opensha.sha.simulators.stiffness.AggregatedStiffnessCalculator;
 import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator;
 import org.opensha.sha.simulators.stiffness.AggregatedStiffnessCalculator.AggregationMethod;
+import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.PatchGenerationStrategy;
 import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.StiffnessType;
 import org.opensha.sha.util.FocalMech;
 
@@ -254,7 +255,7 @@ public class InputFileBuilder {
 		}
 		
 		SubSectStiffnessCalculator stiffnessCalc = new RuptureSets.CoulombRupSetConfig(
-				rupSet.getFaultSectionDataList(), "test", NSHM23_ScalingRelationships.LOGA_C4p2).getStiffnessCalc();
+				rupSet.getFaultSectionDataList(), "test", NSHM23_ScalingRelationships.LOGA_C4p2, PatchGenerationStrategy.STIRLING_FILL_OVERLAP).getStiffnessCalc();
 		
 		writeTestFiles(outputDir, rupSet, stiffnessCalc, name);
 	}
@@ -325,7 +326,7 @@ public class InputFileBuilder {
 		List<FaultSection> subSects = SubSectionBuilder.buildSubSects(sects);
 		System.out.println("\tBuilding rupture set");
 		RuptureSets.CoulombRupSetConfig rsConfig = new RuptureSets.CoulombRupSetConfig(
-				subSects, "test", REF_BRANCH.requireValue(NSHM23_ScalingRelationships.class));
+				subSects, "test", REF_BRANCH.requireValue(NSHM23_ScalingRelationships.class), PatchGenerationStrategy.STIRLING_FILL_OVERLAP);
 		FaultSystemRupSet rupSet = rsConfig.build(1);
 		return writeTestFiles(outputDir, rupSet, rsConfig.getStiffnessCalc(), name);
 	}

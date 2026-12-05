@@ -9,10 +9,12 @@ import java.util.Collections;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.math3.stat.StatUtils;
+import org.apache.commons.math3.util.Precision;
 import org.opensha.commons.data.CSVFile;
 import org.opensha.commons.data.region.CaliforniaRegions;
 import org.opensha.commons.geo.Location;
@@ -68,7 +70,9 @@ public class BayAreaUpdatedProbsCalc {
 		File outputDir = new File("/tmp/ruth_probs");
 		Preconditions.checkState(outputDir.exists() || outputDir.mkdir());
 		
-		double[] minMags = {6.7, 7, 7.5};
+//		double[] minMags = {6.7, 7, 7.5};
+//		double[] minMags = {5, 6, 6.7, 7, 7.5, 8};
+		double[] minMags = {6.7, 7, 7.5, 8};
 		
 		Presets[] presets = {Presets.FM3_1_MAG_VAR, Presets.FM3_2_MAG_VAR};
 //		Presets[] presets = {Presets.FM3_1_BRANCH_AVG, Presets.FM3_2_BRANCH_AVG};
@@ -83,6 +87,7 @@ public class BayAreaUpdatedProbsCalc {
 //		String regName = null;
 //		Region reg = null;
 //		boolean clipFaultsToReg = false;
+		boolean doSubSects = true;
 		Map<String, List<Integer>> faultIDs = loadFaultParentSectMappings();
 		
 		List<String> faultsSorted = new ArrayList<>();
@@ -94,6 +99,8 @@ public class BayAreaUpdatedProbsCalc {
 			faultProbs.put(faultName, new double[minMags.length]);
 		double[] regProbs = reg == null ? null : new double[minMags.length];
 		
+		Map<String, double[]> subSectProbs = null;
+		
 		DecimalFormat pDF = new DecimalFormat("0.00%");
 		
 		MagDependentAperiodicityOptions[] covs = {MagDependentAperiodicityOptions.HIGH_VALUES,
@@ -101,9 +108,10 @@ public class BayAreaUpdatedProbsCalc {
 		
 		Map<String, double[]> faultRIs = new HashMap<>();
 		Map<String, Map<Long, Integer>> faultDateLasts = new HashMap<>();
-		Map<String, int[]> faultYears = new HashMap<>();
 		for (String faultName : faultsSorted)
 			faultRIs.put(faultName, new double[presets.length]);
+		
+		double sumWeight = 0d;
 		
 		for (int p=0; p<presets.length; p++) {
 			erf.setPreset(presets[p]);
@@ -123,6 +131,7 @@ public class BayAreaUpdatedProbsCalc {
 				erf.getTimeSpan().setDuration(duration);
 				
 				double weight = presetWeight*FaultSystemSolutionERF.getWeightForCOV(covs[c]);
+				sumWeight += weight;
 				
 				erf.updateForecast();
 				
@@ -154,6 +163,19 @@ public class BayAreaUpdatedProbsCalc {
 						faultRIs.get(faultName)[p] = avgRI;
 						if (!dateLasts.isEmpty())
 							faultDateLasts.put(faultName, dateLasts);
+					}
+					
+					if (doSubSects) {
+						List<String> subSectNames = new ArrayList<>();
+						for (FaultSection sect : rupSet.getFaultSectionDataList())
+							subSectNames.add(sect.getSectionName());
+						if (subSectProbs == null) {
+							subSectProbs = new LinkedHashMap<>();
+							for (String name : subSectNames)
+								subSectProbs.put(name, new double[minMags.length]);
+						} else {
+							subSectProbs.keySet().retainAll(subSectNames);
+						}
 					}
 				}
 				
@@ -198,9 +220,40 @@ public class BayAreaUpdatedProbsCalc {
 					}
 				}
 				
-				double[] rupsInRegion = reg == null ? null : rupSet.getFractRupsInsideRegion(reg, false);
-				
 				double minMinMag = StatUtils.min(minMags);
+				
+				if (doSubSects) {
+					for (int s=0; s<rupSet.getNumSections(); s++) {
+						String sectName = rupSet.getFaultSectionData(s).getName();
+						if (!subSectProbs.containsKey(sectName))
+							continue;
+						List<List<Double>> magRupProbs = new ArrayList<>(minMags.length);
+						for (int m=0; m<minMags.length; m++)
+							magRupProbs.add(new ArrayList<>());
+						for (int rupIndex : rupSet.getRupturesForSection(s)) {
+							int sourceID = erf.getSrcIndexForFltSysRup(rupIndex);
+							if (sourceID >= 0) {
+								for (ProbEqkRupture rup : erf.getSource(sourceID)) {
+									double mag = rup.getMag();
+									if (mag < minMinMag)
+										continue;
+									for (int m=0; m<minMags.length; m++)
+										if ((float)mag >= (float)minMags[m])
+											magRupProbs.get(m).add(rup.getProbability());
+								}
+							}
+						}
+						for (int m=0; m<minMags.length; m++) {
+							List<Double> rupProbs = magRupProbs.get(m);
+							if (!rupProbs.isEmpty()) {
+								double summedProb = FaultSysSolutionERF_Calc.calcSummedProbs(rupProbs);
+								subSectProbs.get(sectName)[m] += weight*summedProb;
+							}
+						}
+					}
+				}
+				
+				double[] rupsInRegion = reg == null ? null : rupSet.getFractRupsInsideRegion(reg, false);
 				
 				int numFSS = erf.getNumFaultSystemSources();
 				for (int sourceID=0; sourceID<erf.getNumSources(); sourceID++) {
@@ -262,6 +315,8 @@ public class BayAreaUpdatedProbsCalc {
 			}
 		}
 		
+		Preconditions.checkState(Precision.equals(sumWeight, 1d, 1e-6));
+		
 		// write CSV file
 		CSVFile<String> csv = new CSVFile<>(true);
 		
@@ -289,6 +344,27 @@ public class BayAreaUpdatedProbsCalc {
 		}
 		
 		csv.writeToFile(new File(outputDir, "probs_"+year+"_"+duration+"yr.csv"));
+		
+		if (doSubSects) {
+			csv = new CSVFile<>(true);
+			
+			header = new ArrayList<>();
+			header.add("Section name");
+			for (double minMag : minMags)
+				header.add("M>="+(float)minMag);
+			csv.addLine(header);
+			
+			for (String sectName : subSectProbs.keySet()) {
+				List<String> line = new ArrayList<>(header.size());
+				line.add(sectName);
+				double[] probs = subSectProbs.get(sectName);
+				for (int m=0; m<minMags.length; m++)
+					line.add(pDF.format(probs[m]));
+				csv.addLine(line);
+			}
+			
+			csv.writeToFile(new File(outputDir, "sub_sect_probs_"+year+"_"+duration+"yr.csv"));
+		}
 		
 		csv = new CSVFile<>(false);
 		
