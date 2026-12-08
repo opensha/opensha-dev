@@ -64,12 +64,6 @@ public class NSHM27_PaperPaths {
 		return LogicTree.read(ltFile);
 	}
 	
-	public static TectonicRegionType[] TRTs = {
-			TectonicRegionType.SUBDUCTION_INTERFACE,
-			TectonicRegionType.SUBDUCTION_SLAB,
-			TectonicRegionType.ACTIVE_SHALLOW,
-	};
-	
 	public static Color getColor(TectonicRegionType trt, IncludeBackgroundOption bgType) {
 		return switch (trt) {
 		case ACTIVE_SHALLOW:
@@ -93,6 +87,13 @@ public class NSHM27_PaperPaths {
 				yield darker(Colors.tab_green);
 			else
 				yield Colors.tab_green;
+		case VOLCANIC:
+			if (bgType == IncludeBackgroundOption.ONLY)
+				yield Colors.tab_lightpurple;
+			else if (bgType == IncludeBackgroundOption.INCLUDE)
+				yield darker(Colors.tab_purple);
+			else
+				yield Colors.tab_purple;
 		default:
 			throw new IllegalArgumentException("Unexpected value: " + trt);
 		};

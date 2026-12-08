@@ -42,9 +42,10 @@ import org.opensha.sha.earthquake.faultSysSolution.util.SolHazardMapCalc;
 import org.opensha.sha.earthquake.faultSysSolution.util.SolHazardMapCalc.ReturnPeriods;
 import org.opensha.sha.earthquake.param.IncludeBackgroundOption;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_SeismicityRegions;
-import org.opensha.sha.util.TectonicRegionType;
 
 import com.google.common.base.Preconditions;
+
+import scratch.kevin.nshm27.figures.NSHM27_SourceTypeHazardScriptWriter.SourceType;
 
 /**
  * Builds maps of the fractional hazard contribution from each NSHM27 tectonic
@@ -58,22 +59,6 @@ public class MapSourceTypeDisagg {
 	private static final ReturnPeriods[] RETURN_PERIODS = SolHazardMapCalc.MAP_RPS;
 	private static final double CPT_MAX = 100d;
 	private static final double CPT_DELTA = 5d;
-
-	private enum SourceType {
-		CRUSTAL("crustal", "Crustal", TectonicRegionType.ACTIVE_SHALLOW),
-		INTERFACE("interface", "Subduction interface", TectonicRegionType.SUBDUCTION_INTERFACE),
-		SLAB("slab", "Subduction intraslab and outer rise", TectonicRegionType.SUBDUCTION_SLAB);
-
-		private final String directoryToken;
-		private final String label;
-		private final TectonicRegionType trt;
-
-		private SourceType(String directoryToken, String label, TectonicRegionType trt) {
-			this.directoryToken = directoryToken;
-			this.label = label;
-			this.trt = trt;
-		}
-	}
 
 	public static void main(String[] args) throws IOException {
 		if (args.length == 0) {
@@ -102,8 +87,10 @@ public class MapSourceTypeDisagg {
 		File solDir = NSHM27_PaperPaths.getSolDir(seisReg);
 		String inversionName = solDir.getName();
 		File baHazardDir = new File(INV_DIR, inversionName+"-ba_hazard-vs"+vs30);
+		List<SourceType> sourceTypes = SourceType.forRegion(seisReg).stream()
+				.filter(type -> type != SourceType.TOTAL).toList();
 		EnumMap<SourceType, File> sourceDirs = new EnumMap<>(SourceType.class);
-		for (SourceType type : SourceType.values())
+		for (SourceType type : sourceTypes)
 			sourceDirs.put(type, new File(INV_DIR,
 					inversionName+"-ba_hazard-"+type.directoryToken+"-vs"+vs30));
 
@@ -119,10 +106,12 @@ public class MapSourceTypeDisagg {
 		Preconditions.checkState(resourcesDir.exists() || resourcesDir.mkdir(), "Couldn't create %s", resourcesDir);
 
 		GriddedGeoDataSet[][] referenceMaps = loadReferenceMaps(baHazardDir, gridReg);
-		GriddedGeoDataSet[][] totalRates = loadExceedanceRates(baHazardDir, gridReg, referenceMaps);
+		GriddedGeoDataSet[][] totalRates =
+				loadExceedanceRates(baHazardDir, gridReg, referenceMaps, IncludeBackgroundOption.INCLUDE);
 		EnumMap<SourceType, GriddedGeoDataSet[][]> sourceRates = new EnumMap<>(SourceType.class);
-		for (SourceType type : SourceType.values())
-			sourceRates.put(type, loadExceedanceRates(sourceDirs.get(type), gridReg, referenceMaps));
+		for (SourceType type : sourceTypes)
+			sourceRates.put(type, loadExceedanceRates(sourceDirs.get(type), gridReg, referenceMaps,
+					type.disaggBackgroundOption(seisReg)));
 
 		GriddedGeoDataSet landMask = MASK_TO_LAND ? buildLandMask(gridReg) : null;
 		GeographicMapMaker mapMaker = new GeographicMapMaker(gridReg);
@@ -153,13 +142,13 @@ public class MapSourceTypeDisagg {
 
 				TableBuilder table = MarkdownUtils.tableBuilder();
 				List<String> headings = new ArrayList<>();
-				for (SourceType type : SourceType.values())
+				for (SourceType type : sourceTypes)
 					headings.add(type.label);
 				table.addLine(headings);
 				table.initNewLine();
 
 				GriddedGeoDataSet sumMap = new GriddedGeoDataSet(gridReg);
-				for (SourceType type : SourceType.values()) {
+				for (SourceType type : sourceTypes) {
 					GriddedGeoDataSet contribution = calcContributionMap(sourceRates.get(type)[p][r],
 							totalRates[p][r], landMask, sumMap);
 					Stats stats = calcStats(contribution);
@@ -235,10 +224,10 @@ public class MapSourceTypeDisagg {
 	}
 
 	private static GriddedGeoDataSet[][] loadExceedanceRates(File hazardDir, GriddedRegion gridReg,
-			GriddedGeoDataSet[][] referenceMaps) throws IOException {
+			GriddedGeoDataSet[][] referenceMaps, IncludeBackgroundOption backgroundOption) throws IOException {
 		Preconditions.checkState(hazardDir.exists(), "Missing hazard directory: %s", hazardDir.getAbsolutePath());
-		File curvesArchive = new File(hazardDir, "results_hazard_INCLUDE_curves.zip");
-		Preconditions.checkState(curvesArchive.isFile(), "Missing INCLUDE curves archive: %s", curvesArchive);
+		File curvesArchive = new File(hazardDir, "results_hazard_"+backgroundOption.name()+"_curves.zip");
+		Preconditions.checkState(curvesArchive.isFile(), "Missing %s curves archive: %s", backgroundOption, curvesArchive);
 		GriddedGeoDataSet[][] rates = new GriddedGeoDataSet[PERIODS.length][RETURN_PERIODS.length];
 		try (ZipFile zip = new ZipFile(curvesArchive)) {
 			for (int p=0; p<PERIODS.length; p++) {

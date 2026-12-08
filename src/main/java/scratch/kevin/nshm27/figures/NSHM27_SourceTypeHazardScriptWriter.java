@@ -7,7 +7,6 @@ import java.util.List;
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.Options;
 import org.opensha.commons.geo.GriddedRegion;
-import org.opensha.commons.logicTree.sampling.SamplingMethod;
 import org.opensha.sha.earthquake.faultSysSolution.mpj.HPCConfig;
 import org.opensha.sha.earthquake.faultSysSolution.mpj.HazardConfig;
 import org.opensha.sha.earthquake.faultSysSolution.mpj.MPJ_BranchAveragedHazardScriptWriter;
@@ -15,18 +14,16 @@ import org.opensha.sha.earthquake.faultSysSolution.mpj.MPJ_BranchAveragedHazardS
 import org.opensha.sha.earthquake.faultSysSolution.mpj.RunConfig;
 import org.opensha.sha.earthquake.faultSysSolution.util.FaultSysTools;
 import org.opensha.sha.earthquake.param.IncludeBackgroundOption;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModel;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_InversionScriptWriter;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_MapRegions;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_SeismicityRegions;
 import org.opensha.sha.faultSurface.utils.ptSrcCorr.PointSourceDistanceCorrections;
-import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.util.TectonicRegionType;
 
 /**
  * Writes total and tectonic-regime-specific branch-averaged hazard jobs for an
- * NSHM27 multi-regime inversion. Each calculation writes separate INCLUDE,
- * EXCLUDE, and ONLY gridded-seismicity jobs.
+ * NSHM27 multi-regime inversion. Gridded-only regimes use ONLY jobs, while
+ * total hazard and regimes with fault sources use INCLUDE, EXCLUDE, and ONLY.
  */
 public class NSHM27_SourceTypeHazardScriptWriter {
 
@@ -36,18 +33,36 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 	private static final SupersamplingMode SUPERSAMPLING_DEFAULT = SupersamplingMode.FULL;
 	private static final String SOLUTION_FILE_DEFAULT = "results_branch_averaged.zip";
 
-	private enum SourceType {
-		TOTAL(null, null),
-		CRUSTAL("crustal", TectonicRegionType.ACTIVE_SHALLOW),
-		INTERFACE("interface", TectonicRegionType.SUBDUCTION_INTERFACE),
-		SLAB("slab", TectonicRegionType.SUBDUCTION_SLAB);
+	enum SourceType {
+		TOTAL(null, null, null),
+		CRUSTAL("crustal", "Crustal", TectonicRegionType.ACTIVE_SHALLOW),
+		INTERFACE("interface", "Subduction interface", TectonicRegionType.SUBDUCTION_INTERFACE),
+		SLAB("slab", "Subduction intraslab and outer rise", TectonicRegionType.SUBDUCTION_SLAB),
+		VOLCANIC("volcanic", "Volcanic", TectonicRegionType.VOLCANIC);
 
-		private final String directoryToken;
-		private final TectonicRegionType trt;
+		final String directoryToken;
+		final String label;
+		final TectonicRegionType trt;
 
-		private SourceType(String directoryToken, TectonicRegionType trt) {
+		private SourceType(String directoryToken, String label, TectonicRegionType trt) {
 			this.directoryToken = directoryToken;
+			this.label = label;
 			this.trt = trt;
+		}
+
+		static List<SourceType> forRegion(NSHM27_SeismicityRegions region) {
+			if (region == NSHM27_SeismicityRegions.AMSAM)
+				return List.of(TOTAL, CRUSTAL, INTERFACE, SLAB, VOLCANIC);
+			return List.of(TOTAL, CRUSTAL, INTERFACE, SLAB);
+		}
+
+		IncludeBackgroundOption disaggBackgroundOption(NSHM27_SeismicityRegions region) {
+			return switch (this) {
+			case SLAB, VOLCANIC -> IncludeBackgroundOption.ONLY;
+			case CRUSTAL -> region == NSHM27_SeismicityRegions.AMSAM
+					? IncludeBackgroundOption.ONLY : IncludeBackgroundOption.INCLUDE;
+			default -> IncludeBackgroundOption.INCLUDE;
+			};
 		}
 	}
 
@@ -117,17 +132,19 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 				+(float)gridSpacing+" degree spacing");
 
 		HPCConfig hpc = HPCConfig.builder(cmd).build();
-		HazardConfig hazard = HazardConfig.builder()
+		List<SourceType> sourceTypes = SourceType.forRegion(seisReg);
+		HazardConfig.Builder hazardBuilder = HazardConfig.builder()
 				.region(hazardRegion)
 				.sigmaTruncation(3d)
-				.gmpe(NSHM27_InversionScriptWriter.GMM_ACTIVE)
-				.gmpe(NSHM27_InversionScriptWriter.GMM_INTERFACE)
-				.gmpe(NSHM27_InversionScriptWriter.GMM_SLAB)
+				.gmpe(TectonicRegionType.ACTIVE_SHALLOW, NSHM27_InversionScriptWriter.GMM_ACTIVE)
+				.gmpe(TectonicRegionType.SUBDUCTION_INTERFACE, NSHM27_InversionScriptWriter.GMM_INTERFACE)
+				.gmpe(TectonicRegionType.SUBDUCTION_SLAB, NSHM27_InversionScriptWriter.GMM_SLAB)
 				.vs30(VS30_DEFAULT)
 				.periods(PERIODS_DEFAULT)
-				.writeCurves(true)
-				.forCMD(cmd)
-				.build();
+				.writeCurves(true);
+		if (sourceTypes.contains(SourceType.VOLCANIC))
+			hazardBuilder.gmpe(TectonicRegionType.VOLCANIC, NSHM27_InversionScriptWriter.GMM_VOLCANIC);
+		HazardConfig hazard = hazardBuilder.forCMD(cmd).build();
 
 		List<String> outputNameAdds = new ArrayList<>();
 		
@@ -139,7 +156,7 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 				outputNameAdds.add(value);
 
 		MPJ_BranchAveragedHazardScriptWriter writer = new MPJ_BranchAveragedHazardScriptWriter();
-		for (SourceType sourceType : SourceType.values()) {
+		for (SourceType sourceType : sourceTypes) {
 			StringBuilder outputDirName = new StringBuilder(inputDirName)
 					.append("-ba_hazard");
 			if (sourceType.directoryToken != null)
@@ -148,6 +165,11 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 				outputDirName.append("-").append(nameAdd);
 
 			RunConfig run = RunConfig.builder().directoryName(outputDirName.toString()).build();
+			List<IncludeBackgroundOption> backgroundOptions =
+					sourceType.disaggBackgroundOption(seisReg) == IncludeBackgroundOption.ONLY
+							? List.of(IncludeBackgroundOption.ONLY)
+							: List.of(IncludeBackgroundOption.EXCLUDE, IncludeBackgroundOption.ONLY,
+									IncludeBackgroundOption.INCLUDE);
 			MPJ_BranchAveragedHazardScriptWriter.Request.Builder request =
 					MPJ_BranchAveragedHazardScriptWriter.Request.builder()
 							.run(run)
@@ -155,8 +177,7 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 							.hazard(hazard)
 							.linkFromDirectoryName(inputDirName)
 							.solutionFileName(solutionFileName)
-							.backgroundOptions(IncludeBackgroundOption.EXCLUDE,
-									IncludeBackgroundOption.ONLY, IncludeBackgroundOption.INCLUDE)
+							.backgroundOptions(backgroundOptions)
 							.supersamplingMode(supersamplingMode)
 							.distanceCorrection(PointSourceDistanceCorrections.NSHM_2013);
 			if (sourceType.trt != null)

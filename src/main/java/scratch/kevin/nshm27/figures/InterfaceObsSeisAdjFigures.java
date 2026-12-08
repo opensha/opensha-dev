@@ -52,6 +52,7 @@ public class InterfaceObsSeisAdjFigures {
 			SectSlipRates fullSlips = rs.requireModule(SectSlipRates.class);
 			
 			GeographicMapMaker mapMaker = new GeographicMapMaker(rs.getFaultSectionDataList());
+			mapMaker.setWriteGeoJSON(false);
 			
 			double fullMoment = fullSlips.calcTotalMomentRate();
 			

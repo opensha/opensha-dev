@@ -97,8 +97,12 @@ public class ObsUncertaintyBoundsFigure {
 		boolean includeWtMean = false;
 		
 		NSHM27_SeismicityRegions[] seisRegions = NSHM27_SeismicityRegions.values();
-		NSHM27_SeisBValueMethod[] bMethods = NSHM27_SeisBValueMethod.values();
+//		NSHM27_SeisBValueMethod[] bMethods = NSHM27_SeisBValueMethod.values();
+		NSHM27_SeisBValueMethod[] bMethods = {NSHM27_SeisBValueMethod.CLASSIFICATION_DEPENDENT, NSHM27_SeisBValueMethod.UNION_WIDE};
 		TectonicRegionType[] trts = {TectonicRegionType.SUBDUCTION_INTERFACE, TectonicRegionType.SUBDUCTION_SLAB, TectonicRegionType.ACTIVE_SHALLOW};
+		
+		TectonicRegionType histTRT = TectonicRegionType.SUBDUCTION_INTERFACE;
+		NSHM27_SeisBValueMethod refBMethod = NSHM27_SeisBValueMethod.CLASSIFICATION_DEPENDENT;
 		
 		double weightLow = NSHM27_SeisRateModelBranch.LOW.getNodeWeight();
 		double weightPref = NSHM27_SeisRateModelBranch.PREFFERRED.getNodeWeight();
@@ -237,6 +241,9 @@ public class ObsUncertaintyBoundsFigure {
 					
 					PlotUtils.writePlots(outputDir, prefix, gp, 700, 650, true, true, false);
 					
+					if (bMethod != refBMethod)
+						continue;
+					
 					if (!incremental) {
 						NSHM27_SeisRateModelEpochCatalog epochCatalog = NSHM27_SeisRateModelEpochCatalog.load(seisReg, trt);
 						WeightedList<NSHM27_SeisRateModelEpoch> epochChoices = new WeightedList<>();
@@ -306,101 +313,103 @@ public class ObsUncertaintyBoundsFigure {
 						PlotUtils.writePlots(outputDir, prefix+"_with_indv", gp, 700, 650, true, true, false);
 						
 						// write histogram
-						double[] histMags = {5d, 6d, 7d};
-						
-						for (double histMag : histMags) {
-							double minRate = Double.POSITIVE_INFINITY;
-							double maxRate = Double.NEGATIVE_INFINITY;
+						if (trt == histTRT) {
+							double[] histMags = {5d, 6d, 7d};
 							
-							double[] typeLowers = new double[types.length];
-							double[] typeUppers = new double[types.length];
-							
-							for (int t=0; t<types.length; t++) {
-								RateType type = types[t];
-								EvenlyDiscretizedFunc[] typeFuncs = typeMagFuncs.get(type);
-								int index = typeFuncs[0].getClosestXIndex(histMag);
-								Preconditions.checkState(Precision.equals(histMag, typeFuncs[0].getX(index), 1e-4));
-								typeLowers[t] = typeFuncs[0].getY(index);
-								typeUppers[t] = typeFuncs[1].getY(index);
-								minRate = Math.min(minRate, typeLowers[t]);
-								maxRate = Math.max(maxRate, typeUppers[t]);
-							}
-							
-							double[] histValues = new double[samples.size()];
-							for (int r=0; r<histValues.length; r++) {
-								int index = rateMFDs[r].getClosestXIndex(histMag);
-								Preconditions.checkState(Precision.equals(histMag, rateMFDs[r].getX(index), 1e-4),
-										"Bad sample mag[%s]=%s for histMag=%s", index, rateMFDs[r].getX(index), histMag);
-								histValues[r] = rateMFDs[r].getY(index);
-								minRate = Math.min(minRate, histValues[r]);
-								maxRate = Math.max(maxRate, histValues[r]);
-							}
-							
-							int index = overallMean.getClosestXIndex(histMag);
-							Preconditions.checkState(Precision.equals(histMag, overallMean.getX(index), 1e-4));
-							double meanValue = overallMean.getY(index);
-							
-							
-							double logMinRate = Math.log10(minRate) - 0.1;
-							double logMaxRate = Math.log10(maxRate) + 0.1;
-							double logMeanValue = Math.log10(meanValue);
-							// center around mean value
-							double maxDiff = Math.max(Math.abs(logMeanValue - logMaxRate), Math.abs(logMeanValue - logMinRate));
-							logMinRate = logMeanValue - maxDiff;
-							logMaxRate = logMeanValue + maxDiff;
-							
-							HistogramFunction logHist = HistogramFunction.getEncompassingHistogram(logMinRate, logMaxRate, 0.05);
-							
-							for (double histValue : histValues)
-								logHist.add(logHist.getClosestXIndex(Math.log10(histValue)), 1d);
-							
-							double maxY = logHist.getMaxY()*1.1d;
-							DiscretizedFunc linearHist = new ArbitrarilyDiscretizedFunc();
-							for (Point2D pt : logHist)
-								linearHist.set(Math.pow(10, pt.getX()), pt.getY());
-							
-							funcs = new ArrayList<>();
-							chars = new ArrayList<>();
-							
-							linearHist.setName("Sampled Distribution");
-							funcs.add(linearHist);
-							chars.add(new PlotCurveCharacterstics(PlotLineType.HISTOGRAM, 1f, Color.GRAY));
-							
-							
-							DefaultXY_DataSet meanXY = new DefaultXY_DataSet();
-							meanXY.set(meanValue, 0d);
-							meanXY.set(meanValue, maxY);
-							meanXY.setName("Mean");
-							funcs.add(meanXY);
-							chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 3f, Color.BLACK));
+							for (double histMag : histMags) {
+								double minRate = Double.POSITIVE_INFINITY;
+								double maxRate = Double.NEGATIVE_INFINITY;
+								
+								double[] typeLowers = new double[types.length];
+								double[] typeUppers = new double[types.length];
+								
+								for (int t=0; t<types.length; t++) {
+									RateType type = types[t];
+									EvenlyDiscretizedFunc[] typeFuncs = typeMagFuncs.get(type);
+									int index = typeFuncs[0].getClosestXIndex(histMag);
+									Preconditions.checkState(Precision.equals(histMag, typeFuncs[0].getX(index), 1e-4));
+									typeLowers[t] = typeFuncs[0].getY(index);
+									typeUppers[t] = typeFuncs[1].getY(index);
+									minRate = Math.min(minRate, typeLowers[t]);
+									maxRate = Math.max(maxRate, typeUppers[t]);
+								}
+								
+								double[] histValues = new double[samples.size()];
+								for (int r=0; r<histValues.length; r++) {
+									int index = rateMFDs[r].getClosestXIndex(histMag);
+									Preconditions.checkState(Precision.equals(histMag, rateMFDs[r].getX(index), 1e-4),
+											"Bad sample mag[%s]=%s for histMag=%s", index, rateMFDs[r].getX(index), histMag);
+									histValues[r] = rateMFDs[r].getY(index);
+									minRate = Math.min(minRate, histValues[r]);
+									maxRate = Math.max(maxRate, histValues[r]);
+								}
+								
+								int index = overallMean.getClosestXIndex(histMag);
+								Preconditions.checkState(Precision.equals(histMag, overallMean.getX(index), 1e-4));
+								double meanValue = overallMean.getY(index);
+								
+								
+								double logMinRate = Math.log10(minRate) - 0.1;
+								double logMaxRate = Math.log10(maxRate) + 0.1;
+								double logMeanValue = Math.log10(meanValue);
+								// center around mean value
+								double maxDiff = Math.max(Math.abs(logMeanValue - logMaxRate), Math.abs(logMeanValue - logMinRate));
+								logMinRate = logMeanValue - maxDiff;
+								logMaxRate = logMeanValue + maxDiff;
+								
+								HistogramFunction logHist = HistogramFunction.getEncompassingHistogram(logMinRate, logMaxRate, 0.05);
+								
+								for (double histValue : histValues)
+									logHist.add(logHist.getClosestXIndex(Math.log10(histValue)), 1d);
+								
+								double maxY = logHist.getMaxY()*1.1d;
+								DiscretizedFunc linearHist = new ArbitrarilyDiscretizedFunc();
+								for (Point2D pt : logHist)
+									linearHist.set(Math.pow(10, pt.getX()), pt.getY());
+								
+								funcs = new ArrayList<>();
+								chars = new ArrayList<>();
+								
+								linearHist.setName("Sampled Distribution");
+								funcs.add(linearHist);
+								chars.add(new PlotCurveCharacterstics(PlotLineType.HISTOGRAM, 1f, Color.GRAY));
+								
+								
+								DefaultXY_DataSet meanXY = new DefaultXY_DataSet();
+								meanXY.set(meanValue, 0d);
+								meanXY.set(meanValue, maxY);
+								meanXY.setName("Mean");
+								funcs.add(meanXY);
+								chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 3f, Color.BLACK));
 
-							for (int t=0; t<types.length; t++) {
-								RateType type = types[t];
-								Color color = colors[type.ordinal()];
-								PlotLineType plt = lineTypes[type.ordinal()];
+								for (int t=0; t<types.length; t++) {
+									RateType type = types[t];
+									Color color = colors[type.ordinal()];
+									PlotLineType plt = lineTypes[type.ordinal()];
+									
+									DefaultXY_DataSet lowerXY = new DefaultXY_DataSet();
+									lowerXY.set(typeLowers[t], 0d);
+									lowerXY.set(typeLowers[t], maxY);
+									lowerXY.setName(typeName(type));
+									
+									DefaultXY_DataSet upperXY = new DefaultXY_DataSet();
+									upperXY.set(typeUppers[t], 0d);
+									upperXY.set(typeUppers[t], maxY);
+									
+									funcs.add(lowerXY);
+									chars.add(new PlotCurveCharacterstics(plt, 3f, color));
+									
+									funcs.add(upperXY);
+									chars.add(new PlotCurveCharacterstics(plt, 3f, color));
+								}
 								
-								DefaultXY_DataSet lowerXY = new DefaultXY_DataSet();
-								lowerXY.set(typeLowers[t], 0d);
-								lowerXY.set(typeLowers[t], maxY);
-								lowerXY.setName(typeName(type));
+								plot = new PlotSpec(funcs, chars, " ", "M>"+oDF.format(histMag)+" Rate", "Sample Count");
+								plot.setLegendInset(true);
 								
-								DefaultXY_DataSet upperXY = new DefaultXY_DataSet();
-								upperXY.set(typeUppers[t], 0d);
-								upperXY.set(typeUppers[t], maxY);
+								gp.drawGraphPanel(plot, true, false, new Range(Math.pow(10, logMinRate), Math.pow(10, logMaxRate)), new Range(0d, maxY));
 								
-								funcs.add(lowerXY);
-								chars.add(new PlotCurveCharacterstics(plt, 3f, color));
-								
-								funcs.add(upperXY);
-								chars.add(new PlotCurveCharacterstics(plt, 3f, color));
+								PlotUtils.writePlots(outputDir, prefix+"_hist_m"+oDF.format(histMag), gp, 700, 650, true, true, false);
 							}
-							
-							plot = new PlotSpec(funcs, chars, " ", "M>"+oDF.format(histMag)+" Rate", "Sample Count");
-							plot.setLegendInset(true);
-							
-							gp.drawGraphPanel(plot, true, false, new Range(Math.pow(10, logMinRate), Math.pow(10, logMaxRate)), new Range(0d, maxY));
-							
-							PlotUtils.writePlots(outputDir, prefix+"_hist_m"+oDF.format(histMag), gp, 700, 650, true, true, false);
 						}
 						
 						// write rate vs b

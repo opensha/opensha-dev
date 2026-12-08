@@ -45,6 +45,7 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRa
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModelEpochCatalog;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModelSamples;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisSmoothingAlgorithms;
+import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_VolcanicSeisRateModel;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_SeisPDF_Loader;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_SeismicityDataFiles;
@@ -104,6 +105,7 @@ public class CombinedMFDsFigure {
 //		for (NSHM27_SeismicityRegions seisReg : new NSHM27_SeismicityRegions[] {NSHM27_SeismicityRegions.AMSAM}) {
 			FaultSystemSolution sol = getSolution(seisReg);
 			GridSourceList gridList = sol.requireModule(GridSourceList.class);
+			TectonicRegionType[] trts = NSHM27_RegionLoader.getTRTs(seisReg);
 			
 			for (boolean mapRegion : new boolean[] {false,true}) {
 				Region reg;
@@ -133,7 +135,7 @@ public class CombinedMFDsFigure {
 						SummedMagFreqDist gridSum = new SummedMagFreqDist(refMFD.getMinX(), refMFD.getMaxX(), refMFD.size());
 						SummedMagFreqDist faultSum = new SummedMagFreqDist(refMFD.getMinX(), refMFD.getMaxX(), refMFD.size());
 						
-						for (TectonicRegionType trt : TRTs) {
+						for (TectonicRegionType trt : trts) {
 							if (interfaceOnly && trt != TectonicRegionType.SUBDUCTION_INTERFACE)
 								continue;
 							Color gridColor = getColor(trt, IncludeBackgroundOption.ONLY);
@@ -212,30 +214,37 @@ public class CombinedMFDsFigure {
 							
 							double m1 = -1;
 							
-							for (TectonicRegionType trt : TRTs) {
+							for (TectonicRegionType trt : trts) {
 								if (interfaceOnly && trt != TectonicRegionType.SUBDUCTION_INTERFACE)
 									continue;
 								
-								double rate = 0d;
-								double weightSum = 0d;
-								for (NSHM27_SeisBValueMethod bMethod : NSHM27_SeisBValueMethod.values()) {
-									double weight = bMethod.getNodeWeight();
-									if (weight == 0d)
-										continue;
-									PureGR rateModel = (PureGR)NSHM27_SeisRateModelBranch.loadMixtureRateModel(seisReg, trt, bMethod).getMeanRecord();
-									if (m1 < 0)
-										m1 = rateModel.M1;
-									else
-										Preconditions.checkState(m1 == rateModel.M1);
-									rate += rateModel.rateAboveM1*weight;
-									weightSum += weight;
+								double rate;
+								if (trt == TectonicRegionType.VOLCANIC) {
+									rate = NSHM27_VolcanicSeisRateModel.Branches.PREFFERRED.getRate(seisReg);
+								} else {
+									rate = 0d;
+									double weightSum = 0d;
+									for (NSHM27_SeisBValueMethod bMethod : NSHM27_SeisBValueMethod.values()) {
+										double weight = bMethod.getNodeWeight();
+										if (weight == 0d)
+											continue;
+										PureGR rateModel = (PureGR)NSHM27_SeisRateModelBranch.loadMixtureRateModel(seisReg, trt, bMethod).getMeanRecord();
+										if (m1 < 0)
+											m1 = rateModel.M1;
+										else
+											Preconditions.checkState(m1 == rateModel.M1);
+										rate += rateModel.rateAboveM1*weight;
+										weightSum += weight;
+									}
+									rate /= weightSum;
 								}
-								rate /= weightSum;
 								
 								GriddedGeoDataSet pdf;
 								if (trt == TectonicRegionType.SUBDUCTION_SLAB)
 									pdf = NSHM27_SeisPDF_Loader.load3D(seisReg,
 											trt, NSHM27_DeclusteringAlgorithms.AVERAGE, NSHM27_SeisSmoothingAlgorithms.AVERAGE).sum2D();
+								else if (trt == TectonicRegionType.VOLCANIC)
+									pdf = NSHM27_SeisPDF_Loader.loadVolcanic(seisReg);
 								else
 									pdf = NSHM27_SeisPDF_Loader.load2D(seisReg,
 											trt, NSHM27_DeclusteringAlgorithms.AVERAGE, NSHM27_SeisSmoothingAlgorithms.AVERAGE);
