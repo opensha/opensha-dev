@@ -6,21 +6,18 @@ import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.jfree.chart.plot.DatasetRenderingOrder;
 import org.jfree.chart.ui.RectangleAnchor;
 import org.jfree.data.Range;
 import org.opensha.commons.util.ColorUtils;
 import org.opensha.commons.data.CSVFile;
-import org.opensha.commons.data.function.ArbDiscrEmpiricalDistFunc;
 import org.opensha.commons.data.function.DiscretizedFunc;
 import org.opensha.commons.data.function.EvenlyDiscretizedFunc;
-import org.opensha.commons.data.function.LightFixedXFunc;
 import org.opensha.commons.data.uncertainty.UncertainArbDiscFunc;
 import org.opensha.commons.data.uncertainty.UncertainBoundedIncrMagFreqDist;
-import org.opensha.commons.data.xyz.GriddedGeoDataSet;
 import org.opensha.commons.geo.Region;
 import org.opensha.commons.gui.plot.HeadlessGraphPanel;
 import org.opensha.commons.gui.plot.PlotCurveCharacterstics;
@@ -36,18 +33,9 @@ import org.opensha.sha.earthquake.faultSysSolution.modules.RegionsOfInterest;
 import org.opensha.sha.earthquake.faultSysSolution.util.FaultSysTools;
 import org.opensha.sha.earthquake.nshmp.seismicity.SeismicityRateFileLoader;
 import org.opensha.sha.earthquake.nshmp.seismicity.SeismicityRateFileLoader.Direct;
-import org.opensha.sha.earthquake.nshmp.seismicity.SeismicityRateFileLoader.PureGR;
 import org.opensha.sha.earthquake.param.IncludeBackgroundOption;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_DeclusteringAlgorithms;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisBValueMethod;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModelBranch;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModelEpoch;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModelEpochCatalog;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisRateModelSamples;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisSmoothingAlgorithms;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_VolcanicSeisRateModel;
+import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_ObservedMFDs;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_SeisPDF_Loader;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_SeismicityDataFiles;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_MapRegions;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_SeismicityRegions;
@@ -58,7 +46,6 @@ import org.opensha.sha.magdist.SummedMagFreqDist;
 import org.opensha.sha.util.TectonicRegionType;
 
 import com.google.common.base.Preconditions;
-import com.google.common.primitives.Doubles;
 
 import net.mahdilamb.colormap.Colors;
 
@@ -106,6 +93,7 @@ public class CombinedMFDsFigure {
 			FaultSystemSolution sol = getSolution(seisReg);
 			GridSourceList gridList = sol.requireModule(GridSourceList.class);
 			TectonicRegionType[] trts = NSHM27_RegionLoader.getTRTs(seisReg);
+			NSHM27_ObservedMFDs observed = new NSHM27_ObservedMFDs(seisReg, refMFD, trt -> refMFD.getMaxX());
 			
 			for (boolean mapRegion : new boolean[] {false,true}) {
 				Region reg;
@@ -116,6 +104,7 @@ public class CombinedMFDsFigure {
 				
 				IncrementalMagFreqDist fullObsMean = null;
 				EvenlyDiscretizedFunc fullObsMeanCml = null;
+				Map<TectonicRegionType, Double> mapFractions = mapRegion ? observed.mapFractions(reg) : null;
 				
 				for (boolean interfaceOnly : new boolean[] {false, true}) {
 					boolean[] includeObsBools = mapRegion ? new boolean[] {true} : new boolean[] {true, false};
@@ -207,144 +196,30 @@ public class CombinedMFDsFigure {
 							chars.add(indvChars.get(i));
 						}
 						
-						double pdfInRegion = 1;
-						if (mapRegion) {
-							double totRate = 0d;
-							double totRateInRegion = 0d;
-							
-							double m1 = -1;
-							
-							for (TectonicRegionType trt : trts) {
-								if (interfaceOnly && trt != TectonicRegionType.SUBDUCTION_INTERFACE)
-									continue;
-								
-								double rate;
-								if (trt == TectonicRegionType.VOLCANIC) {
-									rate = NSHM27_VolcanicSeisRateModel.Branches.PREFFERRED.getRate(seisReg);
-								} else {
-									rate = 0d;
-									double weightSum = 0d;
-									for (NSHM27_SeisBValueMethod bMethod : NSHM27_SeisBValueMethod.values()) {
-										double weight = bMethod.getNodeWeight();
-										if (weight == 0d)
-											continue;
-										PureGR rateModel = (PureGR)NSHM27_SeisRateModelBranch.loadMixtureRateModel(seisReg, trt, bMethod).getMeanRecord();
-										if (m1 < 0)
-											m1 = rateModel.M1;
-										else
-											Preconditions.checkState(m1 == rateModel.M1);
-										rate += rateModel.rateAboveM1*weight;
-										weightSum += weight;
-									}
-									rate /= weightSum;
-								}
-								
-								GriddedGeoDataSet pdf;
-								if (trt == TectonicRegionType.SUBDUCTION_SLAB)
-									pdf = NSHM27_SeisPDF_Loader.load3D(seisReg,
-											trt, NSHM27_DeclusteringAlgorithms.AVERAGE, NSHM27_SeisSmoothingAlgorithms.AVERAGE).sum2D();
-								else if (trt == TectonicRegionType.VOLCANIC)
-									pdf = NSHM27_SeisPDF_Loader.loadVolcanic(seisReg);
-								else
-									pdf = NSHM27_SeisPDF_Loader.load2D(seisReg,
-											trt, NSHM27_DeclusteringAlgorithms.AVERAGE, NSHM27_SeisSmoothingAlgorithms.AVERAGE);
-								
-								double fractInRegion = 0d;
-								for (int i=0; i<pdf.size(); i++)
-									if (reg.contains(pdf.getLocation(i)))
-										fractInRegion += pdf.get(i);
-								
-								totRate += rate;
-								totRateInRegion += rate * fractInRegion; 
-							}
-							
-							pdfInRegion = totRateInRegion / totRate;
-							System.out.println("PDF fract in region: "+(float)totRateInRegion+" / "+(float)totRate+" = "+(float)pdfInRegion);
-						}
-						
 						if (includeObs) {
-							List<PureGR> samples = new ArrayList<>();
-							List<Double> weights = new ArrayList<>();
-							NSHM27_SeisRateModelEpochCatalog epochCatalog;
-							
-							if (targetTRT == null)
-								// union
-								epochCatalog = NSHM27_SeisRateModelEpochCatalog.loadUnion(seisReg);
-							else
-								epochCatalog = NSHM27_SeisRateModelEpochCatalog.load(seisReg, targetTRT);
-							double epochWeightSum = 0d;
-							for (NSHM27_SeisRateModelEpoch epoch : epochCatalog.getEpochs()) {
-								for (NSHM27_SeisBValueMethod bMethod : NSHM27_SeisBValueMethod.values()) {
-									double weight = epoch.getNodeWeight() * bMethod.getNodeWeight();
-									if (weight == 0d)
-										continue;
-									List<PureGR> mySamples;
-									if (targetTRT == null)
-										// union
-										mySamples = NSHM27_SeisRateModelSamples.loadUnionSamples(seisReg, epoch, bMethod);
-									else
-										mySamples = NSHM27_SeisRateModelSamples.loadOrigSamples(seisReg, epoch, targetTRT, bMethod);
-									epochWeightSum += weight;
-									double weightEach = weight/mySamples.size();
-									samples.addAll(mySamples);
-									weights.addAll(Collections.nCopies(mySamples.size(), weightEach));
-								}
+							NSHM27_ObservedMFDs.Summary summary;
+							if (interfaceOnly) {
+								double fraction = mapRegion ? mapFractions.get(targetTRT) : 1d;
+								summary = observed.summarizeTRT(targetTRT, fraction);
+							} else if (mapRegion) {
+								summary = observed.summarizeTotal(mapFractions, NSHM27_ObservedMFDs.DEFAULT_TOTAL_SAMPLES);
+							} else {
+								summary = observed.summarizeUnion();
 							}
-							if ((float)epochWeightSum != 1f) {
-								double scalar = 1d/epochWeightSum;
-								for (int i=0; i<weights.size(); i++)
-									weights.set(i, weights.get(i)*scalar);
-							}
-							double[] weightsArray = Doubles.toArray(weights);
-							double[][] incrVals = new double[refMFD.size()][samples.size()];
-							double[][] cmlVals = new double[refMFD.size()][samples.size()];
-							double obsB = 0d;
-							IncrementalMagFreqDist obsIncrMean = new IncrementalMagFreqDist(refMFD.getMinX(), refMFD.getMaxX(), refMFD.size());
+							IncrementalMagFreqDist obsIncrMean = new IncrementalMagFreqDist(
+									refMFD.getMinX(), refMFD.size(), refMFD.getDelta());
+							for (int m = 0; m < refMFD.size(); m++)
+								obsIncrMean.set(m, summary.incremental().getY(m));
+							IncrementalMagFreqDist obsIncrLow = summary.incremental().getLower();
+							IncrementalMagFreqDist obsIncrHigh = summary.incremental().getUpper();
 							EvenlyDiscretizedFunc obsCmlMean = obsIncrMean.getCumRateDistWithOffset();
-							for (int s=0; s<samples.size(); s++) {
-								PureGR sample = samples.get(s);
-								GutenbergRichterMagFreqDist gr = new GutenbergRichterMagFreqDist(refMFD.getMinX(), refMFD.size(), refMFD.getDelta());
-								// this sets shape, min/max
-								// subtract a tiny amount from mMax so that if it's exactly at a bin edge, e.g. 7.9, it rounds down, e.g. to 7.85
-								gr.setAllButTotCumRate(refMFD.getMinX(), refMFD.getMaxX(), 1e16, sample.b);
-								// this scales it to match
-								// similarly, add a tiny amount to M1 so that if it's exactly at a bin edge (which it should be as it's determined
-								// using cumulative binning), it rounds up to the incremental bin for that cumulative edge
-								gr.scaleToCumRate(refMFD.getClosestXIndex(sample.M1+0.001), sample.rateAboveM1*pdfInRegion);
-								
-								EvenlyDiscretizedFunc cml = gr.getCumRateDistWithOffset();
-								
-								obsB += sample.b * weightsArray[s];
-								
-								for (int m=0; m<refMFD.size(); m++) {
-									double incrRate = gr.getY(m);
-									double cmlRate = cml.getY(m);
-									obsIncrMean.set(m, Math.fma(weightsArray[s], incrRate, obsIncrMean.getY(m)));
-									obsCmlMean.set(m, Math.fma(weightsArray[s], cmlRate, obsCmlMean.getY(m)));
-									incrVals[m][s] = incrRate;
-									cmlVals[m][s] = cmlRate;
-								}
-							}
-							
-							
+							DiscretizedFunc obsCmlLow = summary.cumulative().getLower().deepClone();
+							DiscretizedFunc obsCmlHigh = summary.cumulative().getUpper().deepClone();
 							if (!interfaceOnly) {
 								fullObsMean = obsIncrMean;
 								fullObsMeanCml = obsCmlMean;
 							}
-							
-							IncrementalMagFreqDist obsIncrLow = new IncrementalMagFreqDist(refMFD.getMinX(), refMFD.size(), refMFD.getDelta());
-							IncrementalMagFreqDist obsIncrHigh = new IncrementalMagFreqDist(refMFD.getMinX(), refMFD.size(), refMFD.getDelta());
-							EvenlyDiscretizedFunc obsCmlLow = obsIncrLow.getCumRateDistWithOffset();
-							EvenlyDiscretizedFunc obsCmlHigh = obsIncrHigh.getCumRateDistWithOffset();
-							for (int m=0; m<refMFD.size(); m++) {
-								LightFixedXFunc incrPDF = ArbDiscrEmpiricalDistFunc.calcQuickNormCDF(incrVals[m], weightsArray);
-								LightFixedXFunc cmlPDF = ArbDiscrEmpiricalDistFunc.calcQuickNormCDF(cmlVals[m], weightsArray);
-								obsIncrLow.set(m, ArbDiscrEmpiricalDistFunc.calcFractileFromNormCDF(incrPDF, 0.025));
-								obsIncrHigh.set(m, ArbDiscrEmpiricalDistFunc.calcFractileFromNormCDF(incrPDF, 0.975));
-								obsCmlLow.set(m, ArbDiscrEmpiricalDistFunc.calcFractileFromNormCDF(cmlPDF, 0.025));
-								obsCmlHigh.set(m, ArbDiscrEmpiricalDistFunc.calcFractileFromNormCDF(cmlPDF, 0.975));
-							}
-							
+
 							// observed seismicity
 							
 							if (includeGR_b1) {
@@ -373,30 +248,25 @@ public class CombinedMFDsFigure {
 								chars.add(new PlotCurveCharacterstics(PlotLineType.DOTTED, 1f, Color.DARK_GRAY));
 							}
 							
-//							double obsB = ((PureGR)NSHM27_SeisRateModelBranch.PREFFERRED.getRateRecord(seisReg, NSHM27_SeisClassificationMethod.PROFACE, null)).b;
-//							IncrementalMagFreqDist obsIncrMean = NSHM27_SeisRateModelBranch.PREFFERRED.build(
-//									seisReg, NSHM27_SeisClassificationMethod.PROFACE, null, refMFD, refMFD.getMaxX());
-//							EvenlyDiscretizedFunc obsCmlMean = obsIncrMean.getCumRateDistWithOffset();
-							
 							if (mapRegion) {
-								obsIncrMean.setName("Observed mean (scaled to region) (b="+twoDF.format(obsB)+")");
+								obsIncrMean.setName(interfaceOnly
+										? "Observed interface mean (map region)" : "Observed mean (sum of TRTs, map region)");
 							} else {
 								obsIncrLow.setName(null);
 								incrFuncs.add(obsIncrLow);
 								obsCmlLow.setName(null);
 								cmlFuncs.add(obsCmlLow);
 								chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 1f, OBS_RATE_COLOR));
-								
+
 								obsIncrHigh.setName(null);
 								incrFuncs.add(obsIncrHigh);
 								obsCmlHigh.setName(null);
 								cmlFuncs.add(obsCmlHigh);
 								chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 1f, OBS_RATE_COLOR));
-								
-								obsIncrMean.setName("Observed mean & 95% (b="+twoDF.format(obsB)+")");
+
+								obsIncrMean.setName(interfaceOnly
+										? "Observed interface mean & 95%" : "Observed union mean & 95%");
 							}
-							
-//							obsIncrMean.setName(obsIncrMean.getName()+", b="+(float)obsB);
 							
 							incrFuncs.add(obsIncrMean);
 							obsCmlMean.setName(obsIncrMean.getName());
@@ -404,16 +274,17 @@ public class CombinedMFDsFigure {
 							chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 2f, OBS_RATE_COLOR));
 							
 							if (interfaceOnly) {
-								fullObsMean.setName("Observed total mean");
+								fullObsMean.setName(mapRegion ? "Observed total mean (sum of TRTs)" : "Observed union mean");
 								incrFuncs.add(fullObsMean);
 								fullObsMeanCml.setName(fullObsMean.getName());
 								cmlFuncs.add(fullObsMeanCml);
 								chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 1.5f, Colors.tab_lightbrown));
 							}
 							
-							processCSVsWithCml(obsCmlMean, "Observed", csvMags, rateCSV, riCSV);
-							processCSVsWithCml(obsCmlLow, "Observed (2.5 %-ile)", csvMags, rateCSV, riCSV);
-							processCSVsWithCml(obsCmlHigh, "Observed (97.5 %-ile)", csvMags, rateCSV, riCSV);
+							String csvObsName = mapRegion ? "Observed (sum of TRTs)" : "Observed (union catalog)";
+							processCSVsWithCml(obsCmlMean, csvObsName, csvMags, rateCSV, riCSV);
+							processCSVsWithCml(obsCmlLow, csvObsName + " (2.5 %-ile)", csvMags, rateCSV, riCSV);
+							processCSVsWithCml(obsCmlHigh, csvObsName + " (97.5 %-ile)", csvMags, rateCSV, riCSV);
 							
 							if (!mapRegion) {
 								// add direct rate to the cumulative plots
@@ -593,7 +464,7 @@ public class CombinedMFDsFigure {
 		processCSVsWithCml(cml, name, mags, rateCSV, riCSV);
 	}
 	
-	private static void processCSVsWithCml(EvenlyDiscretizedFunc cmlMFD, String name, double[] mags,
+	private static void processCSVsWithCml(DiscretizedFunc cmlMFD, String name, double[] mags,
 			CSVFile<String> rateCSV, CSVFile<String> riCSV) {
 		if (cmlMFD == null || rateCSV == null)
 			return;
