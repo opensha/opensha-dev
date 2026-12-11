@@ -216,6 +216,7 @@ import org.opensha.sha.magdist.SummedMagFreqDist;
 import org.opensha.sha.simulators.RSQSimEvent;
 import org.opensha.sha.simulators.srf.RSQSimStateTime;
 import org.opensha.sha.simulators.srf.RSQSimStateTransitionFileReader;
+import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.PatchGenerationStrategy;
 import org.opensha.sha.util.FocalMech;
 import org.opensha.sha.util.TectonicRegionType;
 
@@ -2934,7 +2935,8 @@ public class PureScratch {
 		for (String name : nearbyParents.keySet())
 			System.out.println("\t"+name+" ("+nearbyParents.get(name).floatValue()+" km away)");
 		
-		CoulombRupSetConfig rsConfig = new RuptureSets.CoulombRupSetConfig(combSects, null, NSHM23_ScalingRelationships.LOGA_C4p2);
+		CoulombRupSetConfig rsConfig = new RuptureSets.CoulombRupSetConfig(combSects, null,
+				NSHM23_ScalingRelationships.LOGA_C4p2, PatchGenerationStrategy.STIRLING_FILL_OVERLAP);
 		FaultSystemRupSet rupSet = rsConfig.build(30);
 		rupSet.write(new File("/tmp/prvi_crsustal_plus_muertos"));
 	}

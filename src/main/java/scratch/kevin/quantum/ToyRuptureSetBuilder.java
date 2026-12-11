@@ -34,6 +34,7 @@ import org.opensha.sha.faultSurface.FaultSection;
 import org.opensha.sha.simulators.stiffness.AggregatedStiffnessCalculator;
 import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator;
 import org.opensha.sha.simulators.stiffness.AggregatedStiffnessCalculator.AggregationMethod;
+import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.PatchGenerationStrategy;
 import org.opensha.sha.simulators.stiffness.SubSectStiffnessCalculator.StiffnessType;
 
 import com.google.common.base.Preconditions;
@@ -142,7 +143,7 @@ public class ToyRuptureSetBuilder {
 		List<? extends FaultSection> subSects = origRupSet.getFaultSectionDataList();
 		
 		RuptureSets.CoulombRupSetConfig rsConfig = new RuptureSets.CoulombRupSetConfig(
-				subSects, null, NSHM23_ScalingRelationships.AVERAGE);
+				subSects, null, NSHM23_ScalingRelationships.AVERAGE, PatchGenerationStrategy.STIRLING_FILL_OVERLAP);
 		// filters out indirect paths
 		rsConfig.setNoIndirectPaths(false); // disabled
 		// relative slip rate probability
