@@ -123,9 +123,9 @@ public class SlabRediscretizationSensitivityAnalysis {
 				}
 				ChangeStats all = changeStats(change, null);
 				ChangeStats land = changeStats(change, landMask);
-				double maxChange = Math.max(1d, Math.ceil(Math.max(Math.abs(all.min), Math.abs(all.max))));
-				double maxIML = Math.max(nativeMap.getMaxZ(), rediscretizedMap.getMaxZ());
-				CPT imlCPT = GMT_CPT_Files.SEQUENTIAL_BATLOW_UNIFORM.instance().rescale(0d, maxIML);
+				double maxChange = 5d;
+				CPT imlCPT = GMT_CPT_Files.RAINBOW_UNIFORM.instance().rescale(-2, 0.5);
+				imlCPT.setLog10(true);
 				CPT changeCPT = GMT_CPT_Files.DIVERGING_VIK_UNIFORM.instance().rescale(-maxChange, maxChange);
 				changeCPT.setNanColor(Color.WHITE);
 
