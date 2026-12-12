@@ -47,6 +47,7 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoade
 import com.google.common.base.Preconditions;
 
 import scratch.kevin.latex.LaTeXUtils;
+import scratch.kevin.latex.LaTeXUtils.UniqueDynvalTable;
 import scratch.kevin.nshm27.figures.NSHM27_SourceTypeHazardScriptWriter.SourceType;
 
 /**
@@ -132,7 +133,7 @@ public class MapSourceTypeDisagg {
 		int tocIndex = lines.size();
 		String topLink = "*[(top)](#table-of-contents)*";
 		
-		LinkedHashMap<String, String> dynvals = new LinkedHashMap<>();
+		UniqueDynvalTable dynvals = LaTeXUtils.initDynvalTable();
 
 		for (int p=0; p<PERIODS.length; p++) {
 			String periodLabel = PERIODS[p] == 0d ? "PGA" : periodDF.format(PERIODS[p])+"s SA";

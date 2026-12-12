@@ -22,6 +22,7 @@ import org.opensha.commons.data.CSVFile;
 import org.opensha.commons.util.DataUtils;
 import org.opensha.commons.util.FileUtils;
 
+import com.google.common.base.Objects;
 import com.google.common.base.Preconditions;
 import com.google.common.io.Files;
 
@@ -73,10 +74,77 @@ public class LaTeXUtils {
 		return name.replaceAll("[^a-zA-Z]", "");
 	}
 	
+	public static UniqueDynvalTable initDynvalTable() {
+		return initDynvalTable(true);
+	}
+	
+	public static UniqueDynvalTable initDynvalTable(boolean allowDuplicateIfSameValue) {
+		return new UniqueDynvalTable(allowDuplicateIfSameValue);
+	}
+	
+	public static class UniqueDynvalTable extends LinkedHashMap<String, String> {
+		
+		private boolean allowSameValue;
+
+		private UniqueDynvalTable() {
+			this(false);
+		}
+		
+		private UniqueDynvalTable(boolean allowSameValue) {
+			this.allowSameValue = allowSameValue;
+		}
+		
+		public String put(String key, Object value) {
+			return this.put(key, String.valueOf(value));
+		}
+
+		@Override
+		public String put(String key, String value) {
+			checkUnset(key, value);
+			return super.put(key, value);
+		}
+
+		@Override
+		public void putAll(Map<? extends String, ? extends String> m) {
+			for (String key : m.keySet())
+				checkUnset(key, m.get(key));
+			super.putAll(m);
+		}
+		
+		@Override
+		public String putFirst(String key, String value) {
+			checkUnset(key, value);
+			return super.putFirst(key, value);
+		}
+
+		@Override
+		public String putLast(String key, String value) {
+			checkUnset(key, value);
+			return super.putLast(key, value);
+		}
+		
+		private void checkUnset(String key, String value) {
+			if (containsKey(key)) {
+				String origValue = get(key);
+				if (allowSameValue && Objects.equal(value, origValue))
+					return;
+				throw new IllegalArgumentException("Duplicate key='"+key+"';\torigValue='"+origValue+"'\tnewValue='"+value+"'");
+			}
+		}
+		
+		public void write(File file) throws IOException {
+			writeDynvalTable(this, file);
+		}
+		
+		public void write(File file, boolean escapeValue) throws IOException {
+			writeDynvalTable(this, file, escapeValue);
+		}
+	}
+	
 	/**
 	 * Writes a key/value map to an <a href="https://github.com/kevinmilner/dynamicvalues">dynamicvalues</a> table 
 	 * (CSV file) that can be dynamically read in LaTeX. It is recommended to use a {@link LinkedHashMap} to preserve
-	 * ordering.
+	 * ordering, or better yet, to use {@link LaTeXUtils#initDynvalTable()} in order to catch accidental duplicate keys.
 	 * <p>
 	 * Values will be automatically escaped using {@link #escapeLaTeX(String)}; use
 	 * {@link #writeDynvalTable(Map, File, boolean)} to disable automatic escaping.
@@ -93,20 +161,20 @@ public class LaTeXUtils {
 	/**
 	 * Writes a key/value map to an <a href="https://github.com/kevinmilner/dynamicvalues">dynamicvalues</a> table 
 	 * (CSV file) that can be dynamically read in LaTeX. It is recommended to use a {@link LinkedHashMap} to preserve
-	 * ordering. 
+	 * ordering, or better yet, to use {@link LaTeXUtils#initDynvalTable()} in order to catch accidental duplicate keys.
 	 * <p>
-	 * Values will be automatically escaped using {@link #escapeLaTeX(String)} if escapeValue is true.
+	 * Values will be automatically escaped using {@link #escapeLaTeX(String)} if escapeValues is true.
 	 * @param values
 	 * @param csvFile
-	 * @param escapeValue
+	 * @param escapeValues
 	 * @throws IOException
 	 */
-	public static void writeDynvalTable(Map<String, String> values, File csvFile, boolean escapeValue) throws IOException {
+	public static void writeDynvalTable(Map<String, String> values, File csvFile, boolean escapeValues) throws IOException {
 		CSVFile<String> csv = new CSVFile<>(true);
 		csv.addLine("key", "value");
 		for (String key : values.keySet()) {
 			String value = values.get(key);
-			if (escapeValue)
+			if (escapeValues)
 				value = escapeLaTeX(value);
 			csv.addLine(key, value);
 		}

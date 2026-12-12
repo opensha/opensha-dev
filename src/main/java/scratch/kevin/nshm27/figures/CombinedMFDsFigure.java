@@ -50,6 +50,7 @@ import com.google.common.base.Preconditions;
 
 import net.mahdilamb.colormap.Colors;
 import scratch.kevin.latex.LaTeXUtils;
+import scratch.kevin.latex.LaTeXUtils.UniqueDynvalTable;
 
 public class CombinedMFDsFigure {
 
@@ -91,14 +92,14 @@ public class CombinedMFDsFigure {
 			csvRIHeader.add("M>"+oDF.format(mag)+" RI");
 		}
 		
-//		for (NSHM27_SeismicityRegions seisReg : NSHM27_SeismicityRegions.values()) {
-		for (NSHM27_SeismicityRegions seisReg : new NSHM27_SeismicityRegions[] {NSHM27_SeismicityRegions.AMSAM}) {
+		for (NSHM27_SeismicityRegions seisReg : NSHM27_SeismicityRegions.values()) {
+//		for (NSHM27_SeismicityRegions seisReg : new NSHM27_SeismicityRegions[] {NSHM27_SeismicityRegions.AMSAM}) {
 			FaultSystemSolution sol = getSolution(seisReg);
 			GridSourceList gridList = sol.requireModule(GridSourceList.class);
 			TectonicRegionType[] trts = NSHM27_RegionLoader.getTRTs(seisReg);
 			NSHM27_ObservedMFDs observed = new NSHM27_ObservedMFDs(seisReg, refMFD, trt -> refMFD.getMaxX());
 			
-			LinkedHashMap<String, String> dynvals = new LinkedHashMap<>();
+			UniqueDynvalTable dynvals = LaTeXUtils.initDynvalTable();
 			
 			for (boolean mapRegion : new boolean[] {false,true}) {
 				Region reg;
@@ -134,7 +135,7 @@ public class CombinedMFDsFigure {
 						if (mapRegion)
 							dynvalPrefix += ".map";
 						
-						LinkedHashMap<String, String> myDynvals = doDynval ? dynvals : null;
+						UniqueDynvalTable myDynvals = doDynval ? dynvals : null;
 						
 						for (TectonicRegionType trt : trts) {
 							if (interfaceOnly && trt != TectonicRegionType.SUBDUCTION_INTERFACE)
@@ -294,7 +295,7 @@ public class CombinedMFDsFigure {
 							}
 							
 							String csvObsName = mapRegion ? "Observed (sum of TRTs)" : "Observed (union catalog)";
-							String subDyn = dynvalPrefix+".obs"+(interfaceOnly ? ".interface" : "");
+							String subDyn = dynvalPrefix+(interfaceOnly ? ".interface" : "")+".obs";
 							processCSVsWithCml(obsCmlMean, csvObsName, csvMags, rateCSV, riCSV, dynvals, subDyn+".mean");
 							processCSVsWithCml(obsCmlLow, csvObsName + " (2.5 %-ile)", csvMags, rateCSV, riCSV, dynvals, subDyn+".p2.5");
 							processCSVsWithCml(obsCmlHigh, csvObsName + " (97.5 %-ile)", csvMags, rateCSV, riCSV, dynvals, subDyn+".p97.5");
@@ -309,6 +310,7 @@ public class CombinedMFDsFigure {
 									directs = NSHM27_SeismicityDataFiles.loadDirectRates(seisReg, targetTRT);
 								Direct direct = SeismicityRateFileLoader.locateMean(directs);
 								EvenlyDiscretizedFunc directFunc = direct.cumulativeDist.deepClone();
+								EvenlyDiscretizedFunc countFunc = direct.cumulativeCounts.deepClone();
 								// clear the extrapolation above the last observation
 								for (int i=directFunc.getClosestXIndex(direct.maxObsCmlMag)+1; i<directFunc.size(); i++)
 									directFunc.set(i, 0d);
@@ -327,15 +329,15 @@ public class CombinedMFDsFigure {
 //								cmlFuncs.add(0, directFunc);
 //								chars.add(0, new PlotCurveCharacterstics(PlotSymbol.CIRCLE, 5f, Colors.tab_red.darker()));
 								
-								String directPrefix = dynvalPrefix+".direct";
-								if (targetTRT != null)
-									directPrefix += "."+trtKey(targetTRT);
+								String directPrefix = dynvalPrefix+(targetTRT == null ? "" : "."+trtKey(targetTRT))+".direct";
 								for (double mag : csvMags) {
 									if (mag-0.01 < directFunc.getMaxX()) {
 										int magIndex = directFunc.getClosestXIndex(mag);
 										double rate = directFunc.getY(magIndex);
-										if (rate > 0d)
+										if (rate > 0d) {
 											dynvals.put(directPrefix+".m"+oDF.format(mag)+".ri", riStr(rate));
+											dynvals.put(directPrefix+".m"+oDF.format(mag)+".count", oDF.format(countFunc.getY(magIndex)));
+										}
 									}
 								}
 							}
@@ -350,7 +352,7 @@ public class CombinedMFDsFigure {
 							cmlFuncs.add(cml2012);
 							chars.add(new PlotCurveCharacterstics(PlotLineType.DASHED, 3f, PRIOR_2012_COLOR));
 							
-							String priorPrefix = dynvalPrefix+".2012."+trtKey(targetTRT);
+							String priorPrefix = dynvalPrefix+"."+trtKey(targetTRT)+".2012";
 							for (double mag : csvMags) {
 								if (mag-0.01 < cml2012.getMaxX()) {
 									int magIndex = cml2012.getClosestXIndex(mag);
@@ -383,13 +385,13 @@ public class CombinedMFDsFigure {
 						UncertainArbDiscFunc cml95 = new UncertainArbDiscFunc(cmlFractiles[3], cmlFractiles[1], cmlFractiles[5]);
 						UncertainArbDiscFunc cml68 = new UncertainArbDiscFunc(cmlFractiles[3], cmlFractiles[2], cmlFractiles[4]);
 						
-						processCSVsWithCml(cmlFractiles[0], "Total (minimum)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.min");
-						processCSVsWithCml(cmlFractiles[1], "Total (2.5 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p2.5");
-						processCSVsWithCml(cmlFractiles[2], "Total (16 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p16");
-						processCSVsWithCml(cmlFractiles[3], "Total (50 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.median");
-						processCSVsWithCml(cmlFractiles[4], "Total (84 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p84");
-						processCSVsWithCml(cmlFractiles[5], "Total (97.5 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p97.5");
-						processCSVsWithCml(cmlFractiles[6], "Total (maximum)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.max");
+						processCSVsWithCml(cmlFractiles[0], "Total (minimum)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.min");
+						processCSVsWithCml(cmlFractiles[1], "Total (2.5 %-ile)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.p2.5");
+						processCSVsWithCml(cmlFractiles[2], "Total (16 %-ile)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.p16");
+						processCSVsWithCml(cmlFractiles[3], "Total (50 %-ile)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.median");
+						processCSVsWithCml(cmlFractiles[4], "Total (84 %-ile)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.p84");
+						processCSVsWithCml(cmlFractiles[5], "Total (97.5 %-ile)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.p97.5");
+						processCSVsWithCml(cmlFractiles[6], "Total (maximum)", csvMags, rateCSV, riCSV, dynvals, dynvalPrefix+".sum.max");
 
 						incrExtrema.setName(null);
 						incrFuncs.add(incrExtrema);
@@ -494,7 +496,7 @@ public class CombinedMFDsFigure {
 	}
 	
 	private static void processCSVs(IncrementalMagFreqDist mfd, String name, double[] mags,
-			CSVFile<String> rateCSV, CSVFile<String> riCSV, Map<String, String> dynvals, String dynvalPrefix) {
+			CSVFile<String> rateCSV, CSVFile<String> riCSV, UniqueDynvalTable dynvals, String dynvalPrefix) {
 		if (mfd == null || rateCSV == null)
 			return;
 		EvenlyDiscretizedFunc cml = mfd.getCumRateDistWithOffset();
@@ -502,7 +504,7 @@ public class CombinedMFDsFigure {
 	}
 	
 	private static void processCSVsWithCml(DiscretizedFunc cmlMFD, String name, double[] mags,
-			CSVFile<String> rateCSV, CSVFile<String> riCSV, Map<String, String> dynvals, String dynvalPrefix) {
+			CSVFile<String> rateCSV, CSVFile<String> riCSV, UniqueDynvalTable dynvals, String dynvalPrefix) {
 		if (cmlMFD == null || rateCSV == null)
 			return;
 		List<String> rateLine = new ArrayList<>();

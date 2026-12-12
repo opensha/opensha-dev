@@ -27,6 +27,9 @@ import org.opensha.sha.util.TectonicRegionType;
 
 import com.google.common.base.Preconditions;
 
+import scratch.kevin.latex.LaTeXUtils;
+import scratch.kevin.latex.LaTeXUtils.UniqueDynvalTable;
+
 public class InterfaceObsSeisAdjFigures {
 
 	public static void main(String[] args) throws IOException {
@@ -37,6 +40,8 @@ public class InterfaceObsSeisAdjFigures {
 		NSHM27_InvConfigFactory factory = new NSHM27_InvConfigFactory();
 		
 		CPT redCPT = GMT_CPT_Files.SEQUENTIAL_LAJOLLA_UNIFORM.instance().reverse().rescale(0d, 1d);
+		
+		UniqueDynvalTable dynvals = LaTeXUtils.initDynvalTable();
 		
 		for (NSHM27_SeismicityRegions seisReg : NSHM27_SeismicityRegions.values()) {
 			LogicTreeBranch<LogicTreeNode> branch = NSHM27_LogicTree.buildDefault(seisReg, TectonicRegionType.SUBDUCTION_INTERFACE, false);
@@ -89,6 +94,14 @@ public class InterfaceObsSeisAdjFigures {
 						twoDF.format(DataUtils.median(factors)),
 						twoDF.format(slipTrack.getAverage()),
 						twoDF.format(slipTrack.getMax()));
+				String dynvalPrefix = trtKey(TectonicRegionType.SUBDUCTION_INTERFACE)+".moment.red."
+						+seisReg.name().toLowerCase().replace('_', '.')+"."+adj.name().toLowerCase();
+				dynvals.put(dynvalPrefix+".overall", LaTeXUtils.numberAsPercent(overall*100d, 1));
+				dynvals.put(dynvalPrefix+".mean", LaTeXUtils.numberAsPercent(StatUtils.mean(factors)*100d, 1));
+				dynvals.put(dynvalPrefix+".max", LaTeXUtils.numberAsPercent(StatUtils.max(factors)*100d, 1));
+				dynvals.put(dynvalPrefix+".median", LaTeXUtils.numberAsPercent(DataUtils.median(factors)*100d, 1));
+				dynvals.put(dynvalPrefix+".slip.avg", twoDF.format(slipTrack.getAverage()));
+				dynvals.put(dynvalPrefix+".slip.max", twoDF.format(slipTrack.getMax()));
 			}
 			
 			// now do extrapolated
@@ -118,9 +131,19 @@ public class InterfaceObsSeisAdjFigures {
 					twoDF.format(DataUtils.median(factors)),
 					twoDF.format(slipTrack.getAverage()),
 					twoDF.format(slipTrack.getMax()));
+			String dynvalPrefix = trtKey(TectonicRegionType.SUBDUCTION_INTERFACE)+".moment.red."
+					+seisReg.name().toLowerCase().replace('_', '.')+".extrapolated";
+			dynvals.put(dynvalPrefix+".overall", LaTeXUtils.numberAsPercent(overall*100d, 1));
+			dynvals.put(dynvalPrefix+".mean", LaTeXUtils.numberAsPercent(StatUtils.mean(factors)*100d, 1));
+			dynvals.put(dynvalPrefix+".max", LaTeXUtils.numberAsPercent(StatUtils.max(factors)*100d, 1));
+			dynvals.put(dynvalPrefix+".median", LaTeXUtils.numberAsPercent(DataUtils.median(factors)*100d, 1));
+			dynvals.put(dynvalPrefix+".slip.avg", twoDF.format(slipTrack.getAverage()));
+			dynvals.put(dynvalPrefix+".slip.max", twoDF.format(slipTrack.getMax()));
 			
 			csv.writeToFile(new File(outputDir, seisReg.name()+"_factors.csv"));
 		}
+		
+		dynvals.write(new File(outputDir, "dynvals.csv"));
 	}
 
 }

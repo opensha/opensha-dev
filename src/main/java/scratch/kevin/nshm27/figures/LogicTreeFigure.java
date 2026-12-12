@@ -8,11 +8,16 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.opensha.commons.data.sampling.CategoricalSamplingDimension;
+import org.opensha.commons.data.sampling.ContinuousSamplingDimension;
+import org.opensha.commons.data.sampling.InactiveSamplingDimension;
+import org.opensha.commons.data.sampling.SamplingDimension;
 import org.opensha.commons.logicTree.LogicTree;
 import org.opensha.commons.logicTree.LogicTreeBranch;
 import org.opensha.commons.logicTree.LogicTreeFigureWriter;
 import org.opensha.commons.logicTree.LogicTreeLevel;
 import org.opensha.commons.logicTree.LogicTreeNode;
+import org.opensha.commons.logicTree.sampling.LogicTreePointSetMapper;
 import org.opensha.commons.logicTree.sampling.SamplingMethod;
 import org.opensha.sha.earthquake.faultSysSolution.RupSetFaultModel;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_InterfaceFaultModels;
@@ -22,6 +27,9 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoade
 import org.opensha.sha.util.TectonicRegionType;
 
 import com.google.common.base.Preconditions;
+
+import scratch.kevin.latex.LaTeXUtils;
+import scratch.kevin.latex.LaTeXUtils.UniqueDynvalTable;
 
 public class LogicTreeFigure {
 	
@@ -38,10 +46,19 @@ public class LogicTreeFigure {
 		
 		SamplingMethod samplingMethod = SamplingMethod.MONTE_CARLO;
 		
+		UniqueDynvalTable dynvals = LaTeXUtils.initDynvalTable();
+		
+		dynvals.put("logic.tree.samples", LaTeXUtils.groupedIntNumber(samples));
+		if (isPowerOfTwo(samples))
+			dynvals.put("logic.tree.pow2.exponent", getPow2Exponent(samples));
+		
 		for (NSHM27_SeismicityRegions seisReg : NSHM27_SeismicityRegions.values()) {
 			for (TectonicRegionType trt : trts) {
 				LogicTree<LogicTreeNode> tree = NSHM27_LogicTree.buildLogicTree(seisReg, trt, samples, true, samplingMethod);
-				tree = stripFaultModels(tree);
+				tree = stripInactive(tree);
+				
+				String dynvalPrefix = "logic.tree."+seisReg.name().toLowerCase()+"."+trtKey(trt);
+				writeLevelStats(dynvals, dynvalPrefix, tree);
 				
 				LogicTreeFigureWriter ltFig = new LogicTreeFigureWriter(tree, false, useLevelWeights);
 				ltFig.write(outputDir, seisReg.name()+"_"+trt.name(), true, true);
@@ -50,16 +67,18 @@ public class LogicTreeFigure {
 						|| (trt == TectonicRegionType.ACTIVE_SHALLOW && seisReg == NSHM27_SeismicityRegions.GNMI);
 				if (doSeparate) {
 					List<LogicTreeLevel<? extends LogicTreeNode>> levels = NSHM27_LogicTree.buildLevels(seisReg, trt, useLevelWeights, true, false, false);
-					levels = stripFaultModels(levels);
+					levels = stripInactiveLevels(levels);
 					tree = LogicTree.buildSampled(levels, samples, 123456l, NSHM27_InterfaceFaultModels.regionDefault(seisReg));
+					writeLevelStats(dynvals, dynvalPrefix+".inversion", tree);
 					
 					ltFig = new LogicTreeFigureWriter(tree, false, useLevelWeights);
 					ltFig.write(outputDir, seisReg.name()+"_"+trt.name()+"_inversion", true, true);
 					
 					// include common with gridded
 					levels = NSHM27_LogicTree.buildLevels(seisReg, trt, useLevelWeights, false, true, true);
-					levels = stripFaultModels(levels);
+					levels = stripInactiveLevels(levels);
 					tree = LogicTree.buildSampled(levels, samples, 123456l);
+					writeLevelStats(dynvals, dynvalPrefix+".gridded", tree);
 					
 					ltFig = new LogicTreeFigureWriter(tree, false, useLevelWeights);
 					ltFig.write(outputDir, seisReg.name()+"_"+trt.name()+"_gridded", true, true);
@@ -67,9 +86,62 @@ public class LogicTreeFigure {
 			}
 			
 			LogicTree<LogicTreeNode> multiTree = NSHM27_LogicTree.buildMultiRegimeTree(seisReg, samples, true, samplingMethod);
-			LogicTreeFigureWriter ltFig = new LogicTreeFigureWriter(stripFaultModels(LogicTree.unrollTRTs(multiTree)), false, useLevelWeights);
+			LogicTree<LogicTreeNode> unrolled = stripInactive(LogicTree.unrollTRTs(multiTree));
+			
+			writeLevelStats(dynvals, "logic.tree."+seisReg.name().toLowerCase()+".combined", unrolled);
+			
+			LogicTreeFigureWriter ltFig = new LogicTreeFigureWriter(unrolled, false, useLevelWeights);
 			ltFig.write(outputDir, seisReg.name()+"_combined", true, true);
 		}
+		
+		LaTeXUtils.writeDynvalTable(dynvals, new File(outputDir, "dynvals.csv"));
+	}
+	
+	private static void writeLevelStats(UniqueDynvalTable dynvals, String prefix, LogicTree<LogicTreeNode> tree) {
+		dynvals.put(prefix+".levels", tree.getLevels().size());
+		List<SamplingDimension> dims = new LogicTreePointSetMapper<>(tree.getLevels()).getSamplingDimensions();
+		assertNoInactive(tree.getLevels(), dims);
+		dynvals.put(prefix+".categorical", numCategorical(dims));
+		dynvals.put(prefix+".continuous", numContinuous(dims));
+	}
+	
+	private static int numCategorical(List<SamplingDimension> dimensions) {
+		return countDimensionType(dimensions, CategoricalSamplingDimension.class);
+	}
+	
+	private static int numInactive(List<SamplingDimension> dimensions) {
+		return countDimensionType(dimensions, InactiveSamplingDimension.class);
+	}
+	
+	private static int numContinuous(List<SamplingDimension> dimensions) {
+		return countDimensionType(dimensions, ContinuousSamplingDimension.class);
+	}
+	
+	private static void assertNoInactive(List<? extends LogicTreeLevel<?>> levels, List<SamplingDimension> dimensions) {
+		Preconditions.checkState(levels.size() == dimensions.size());
+		for (int l=0; l<levels.size(); l++) {
+			LogicTreeLevel<?> level = levels.get(l);
+			SamplingDimension dim = dimensions.get(l);
+			Preconditions.checkState(!(dim instanceof InactiveSamplingDimension), "Level %s is inactive: ", l, level.getName());
+		}
+	}
+	
+	private static int countDimensionType(List<SamplingDimension> dimensions, Class<? extends SamplingDimension> clazz) {
+		int count = 0;
+		for (SamplingDimension dimension : dimensions) {
+			if (clazz.isAssignableFrom(dimension.getClass()))
+				count++;
+		}
+		return count;
+	}
+	
+	public static boolean isPowerOfTwo(int n) {
+		return n > 0 && (n & (n - 1)) == 0;
+	}
+	
+	public static int getPow2Exponent(int n) {
+		Preconditions.checkState(isPowerOfTwo(n));
+		return Integer.numberOfTrailingZeros(n); // e.g., 16 -> 4
 	}
 	
 	private static List<LogicTreeLevel<? extends LogicTreeNode>> stripFaultModels(List<LogicTreeLevel<? extends LogicTreeNode>> levels) {
@@ -82,6 +154,23 @@ public class LogicTreeFigure {
 		}
 		
 		return ret;
+	}
+	
+	public static LogicTree<LogicTreeNode> stripInactive(LogicTree<LogicTreeNode> tree) {
+		List<LogicTreeLevel<? extends LogicTreeNode>> modLevels = stripInactiveLevels(tree.getLevels());
+		if (modLevels.size() < tree.getLevels().size())
+			return buildStrippedTree(tree, modLevels);
+		return tree;
+	}
+	
+	public static List<LogicTreeLevel<? extends LogicTreeNode>> stripInactiveLevels(
+			List<? extends LogicTreeLevel<? extends LogicTreeNode>> origLevels) {
+		List<SamplingDimension> dimensions = new LogicTreePointSetMapper<>(origLevels).getSamplingDimensions();
+		List<LogicTreeLevel<? extends LogicTreeNode>> levels = new ArrayList<>();
+		for (int l=0; l<dimensions.size(); l++)
+			if (!(dimensions.get(l) instanceof InactiveSamplingDimension))
+				levels.add(origLevels.get(l));
+		return levels;
 	}
 	
 	public static LogicTree<LogicTreeNode> stripFaultModels(LogicTree<LogicTreeNode> tree) {
@@ -106,7 +195,8 @@ public class LogicTreeFigure {
 		return buildStrippedTree(tree, levels);
 	}
 	
-	private static LogicTree<LogicTreeNode> buildStrippedTree(LogicTree<LogicTreeNode> tree, List<LogicTreeLevel<? extends LogicTreeNode>> levels) {
+	private static LogicTree<LogicTreeNode> buildStrippedTree(LogicTree<LogicTreeNode> tree,
+			List<LogicTreeLevel<? extends LogicTreeNode>> levels) {
 		List<LogicTreeBranch<LogicTreeNode>> branches = new ArrayList<>(tree.size());
 		int[] levelIndexes = new int[levels.size()];
 		Arrays.fill(levelIndexes, -1);
