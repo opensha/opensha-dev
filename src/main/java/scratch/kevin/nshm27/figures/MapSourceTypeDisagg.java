@@ -1,6 +1,6 @@
 package scratch.kevin.nshm27.figures;
 
-import static scratch.kevin.nshm27.figures.NSHM27_PaperPaths.INV_DIR;
+import static scratch.kevin.nshm27.figures.NSHM27_PaperPaths.*;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -13,6 +13,7 @@ import java.io.InputStreamReader;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.StringTokenizer;
 import java.util.zip.GZIPInputStream;
@@ -45,6 +46,7 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoade
 
 import com.google.common.base.Preconditions;
 
+import scratch.kevin.latex.LaTeXUtils;
 import scratch.kevin.nshm27.figures.NSHM27_SourceTypeHazardScriptWriter.SourceType;
 
 /**
@@ -66,10 +68,10 @@ public class MapSourceTypeDisagg {
 			System.err.println("No command line arguments, using hardcoded defaults.");
 			NSHM27_SeismicityRegions[] regions = {
 					NSHM27_SeismicityRegions.AMSAM,
-					NSHM27_SeismicityRegions.GNMI,
+//					NSHM27_SeismicityRegions.GNMI,
 			};
-//			int[] vs30s = { 760 };
-			int[] vs30s = { 760, 260 };
+			int[] vs30s = { 760 };
+//			int[] vs30s = { 760, 260 };
 			for (NSHM27_SeismicityRegions region : regions)
 				for (int vs30 : vs30s)
 					plotRegion(region, vs30);
@@ -129,6 +131,8 @@ public class MapSourceTypeDisagg {
 		lines.add("");
 		int tocIndex = lines.size();
 		String topLink = "*[(top)](#table-of-contents)*";
+		
+		LinkedHashMap<String, String> dynvals = new LinkedHashMap<>();
 
 		for (int p=0; p<PERIODS.length; p++) {
 			String periodLabel = PERIODS[p] == 0d ? "PGA" : periodDF.format(PERIODS[p])+"s SA";
@@ -153,6 +157,11 @@ public class MapSourceTypeDisagg {
 							totalRates[p][r], landMask, sumMap);
 					Stats stats = calcStats(contribution);
 					System.out.println(seisReg+", "+label+", "+type+": "+stats);
+					
+					String dynvalPrefix = "disagg."+periodPrefix+"."+RETURN_PERIODS[r].shortLabel+"."+trtKey(type.trt);
+					dynvals.put(dynvalPrefix+".min", formatPercent(stats.min));
+					dynvals.put(dynvalPrefix+".max", formatPercent(stats.max));
+					dynvals.put(dynvalPrefix+".avg", formatPercent(stats.average));
 
 					CPT cpt = buildCPT(NSHM27_PaperPaths.getColor(type.trt, IncludeBackgroundOption.INCLUDE));
 					mapMaker.clearAnnotations();
@@ -177,6 +186,9 @@ public class MapSourceTypeDisagg {
 		lines.add(tocIndex, "");
 		lines.add(tocIndex, "## Table Of Contents");
 		MarkdownUtils.writeReadmeAndHTML(lines, reportDir);
+		
+		LaTeXUtils.writeDynvalTable(dynvals, new File(resourcesDir, "dynvals.csv"));
+		
 		System.out.println("Wrote "+reportDir.getAbsolutePath());
 	}
 

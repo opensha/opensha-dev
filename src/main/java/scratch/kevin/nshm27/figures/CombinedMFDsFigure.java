@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -48,15 +49,17 @@ import org.opensha.sha.util.TectonicRegionType;
 import com.google.common.base.Preconditions;
 
 import net.mahdilamb.colormap.Colors;
+import scratch.kevin.latex.LaTeXUtils;
 
 public class CombinedMFDsFigure {
 
 	public static void main(String[] args) throws IOException {
 		EvenlyDiscretizedFunc refMFD = FaultSysTools.initEmptyMFD(4.99, 11.99);
-//		Range xRange = new Range(5d, 9.5d);
+		Range xRange = new Range(5d, 9.5d);
 //		Range yRange = new Range (1e-6, 3e1);
-		Range xRange = new Range(6d, 9.5d);
-		Range yRange = new Range (1e-6, 1e1);
+		Range yRange = new Range (1e-5, 1e2);
+//		Range xRange = new Range(6d, 9.5d);
+//		Range yRange = new Range (1e-6, 1e1);
 		double fullWidth = PlotUtils.DEFAULT_USABLE_PAGE_WIDTH;
 		double fullHeight = fullWidth*0.75;
 		double halfWidth = PlotUtils.DEFAULT_USABLE_PAGE_WIDTH/2d;
@@ -78,7 +81,7 @@ public class CombinedMFDsFigure {
 		String fractileLabel = "p[0, 2.5, 16, 84, 97.5, 100]";
 		
 //		double[] csvMags = { 6d, 7d, 7.5d, 8d, 8.5d, 9d };
-		double[] csvMags = { 6d, 7d, 8d, 9d };
+		double[] csvMags = { 5d, 6d, 7d, 8d, 9d };
 		List<String> csvRateHeader = new ArrayList<>();
 		List<String> csvRIHeader = new ArrayList<>();
 		csvRateHeader.add("Model Component");
@@ -88,12 +91,14 @@ public class CombinedMFDsFigure {
 			csvRIHeader.add("M>"+oDF.format(mag)+" RI");
 		}
 		
-		for (NSHM27_SeismicityRegions seisReg : NSHM27_SeismicityRegions.values()) {
-//		for (NSHM27_SeismicityRegions seisReg : new NSHM27_SeismicityRegions[] {NSHM27_SeismicityRegions.AMSAM}) {
+//		for (NSHM27_SeismicityRegions seisReg : NSHM27_SeismicityRegions.values()) {
+		for (NSHM27_SeismicityRegions seisReg : new NSHM27_SeismicityRegions[] {NSHM27_SeismicityRegions.AMSAM}) {
 			FaultSystemSolution sol = getSolution(seisReg);
 			GridSourceList gridList = sol.requireModule(GridSourceList.class);
 			TectonicRegionType[] trts = NSHM27_RegionLoader.getTRTs(seisReg);
 			NSHM27_ObservedMFDs observed = new NSHM27_ObservedMFDs(seisReg, refMFD, trt -> refMFD.getMaxX());
+			
+			LinkedHashMap<String, String> dynvals = new LinkedHashMap<>();
 			
 			for (boolean mapRegion : new boolean[] {false,true}) {
 				Region reg;
@@ -124,6 +129,13 @@ public class CombinedMFDsFigure {
 						SummedMagFreqDist gridSum = new SummedMagFreqDist(refMFD.getMinX(), refMFD.getMaxX(), refMFD.size());
 						SummedMagFreqDist faultSum = new SummedMagFreqDist(refMFD.getMinX(), refMFD.getMaxX(), refMFD.size());
 						
+						boolean doDynval = includeObs && !interfaceOnly;
+						String dynvalPrefix = "mfd."+seisReg.name().toLowerCase();
+						if (mapRegion)
+							dynvalPrefix += ".map";
+						
+						LinkedHashMap<String, String> myDynvals = doDynval ? dynvals : null;
+						
 						for (TectonicRegionType trt : trts) {
 							if (interfaceOnly && trt != TectonicRegionType.SUBDUCTION_INTERFACE)
 								continue;
@@ -135,8 +147,8 @@ public class CombinedMFDsFigure {
 							IncrementalMagFreqDist gridMFD = loadGridded(gridList, trt, refMFD, reg);
 							IncrementalMagFreqDist faultMFD = loadFault(sol, trt, refMFD, reg);
 							
-							processCSVs(faultMFD, trtName+" (on-fault)", csvMags, rateCSV, riCSV);
-							processCSVs(gridMFD, trtName+" (gridded)", csvMags, rateCSV, riCSV);
+							processCSVs(faultMFD, trtName+" (on-fault)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+"."+trtKey(trt)+".fault");
+							processCSVs(gridMFD, trtName+" (gridded)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+"."+trtKey(trt)+".grid");
 							
 							if (faultMFD != null) {
 								if (!interfaceOnly) {
@@ -148,7 +160,7 @@ public class CombinedMFDsFigure {
 									indvIncrFuncs.add(sum);
 									indvChars.add(new PlotCurveCharacterstics(PlotLineType.SHORT_DASHED, 2f, sumColor));
 									
-									processCSVs(sum, trtName+" (combined)", csvMags, rateCSV, riCSV);
+									processCSVs(sum, trtName+" (combined)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+"."+trtKey(trt)+".sum");
 								}
 								
 								faultMFD.setName(trtName+" (on-fault)");
@@ -178,7 +190,7 @@ public class CombinedMFDsFigure {
 						cmlFuncs.add(mfdSum.getCumRateDistWithOffset());
 						chars.add(new PlotCurveCharacterstics(PlotLineType.SOLID, 3f, Color.BLACK));
 						
-						processCSVs(mfdSum, "Total", csvMags, rateCSV, riCSV);
+						processCSVs(mfdSum, "Total", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum");
 						
 						// uncertainty for legend
 						IncrementalMagFreqDist emptyFunc = new IncrementalMagFreqDist(refMFD.getMinX(), refMFD.size(), refMFD.getDelta());
@@ -282,9 +294,10 @@ public class CombinedMFDsFigure {
 							}
 							
 							String csvObsName = mapRegion ? "Observed (sum of TRTs)" : "Observed (union catalog)";
-							processCSVsWithCml(obsCmlMean, csvObsName, csvMags, rateCSV, riCSV);
-							processCSVsWithCml(obsCmlLow, csvObsName + " (2.5 %-ile)", csvMags, rateCSV, riCSV);
-							processCSVsWithCml(obsCmlHigh, csvObsName + " (97.5 %-ile)", csvMags, rateCSV, riCSV);
+							String subDyn = dynvalPrefix+".obs"+(interfaceOnly ? ".interface" : "");
+							processCSVsWithCml(obsCmlMean, csvObsName, csvMags, rateCSV, riCSV, dynvals, subDyn+".mean");
+							processCSVsWithCml(obsCmlLow, csvObsName + " (2.5 %-ile)", csvMags, rateCSV, riCSV, dynvals, subDyn+".p2.5");
+							processCSVsWithCml(obsCmlHigh, csvObsName + " (97.5 %-ile)", csvMags, rateCSV, riCSV, dynvals, subDyn+".p97.5");
 							
 							if (!mapRegion) {
 								// add direct rate to the cumulative plots
@@ -313,6 +326,18 @@ public class CombinedMFDsFigure {
 //								incrFuncs.add(0, empty);
 //								cmlFuncs.add(0, directFunc);
 //								chars.add(0, new PlotCurveCharacterstics(PlotSymbol.CIRCLE, 5f, Colors.tab_red.darker()));
+								
+								String directPrefix = dynvalPrefix+".direct";
+								if (targetTRT != null)
+									directPrefix += "."+trtKey(targetTRT);
+								for (double mag : csvMags) {
+									if (mag-0.01 < directFunc.getMaxX()) {
+										int magIndex = directFunc.getClosestXIndex(mag);
+										double rate = directFunc.getY(magIndex);
+										if (rate > 0d)
+											dynvals.put(directPrefix+".m"+oDF.format(mag)+".ri", riStr(rate));
+									}
+								}
 							}
 						}
 						
@@ -324,6 +349,16 @@ public class CombinedMFDsFigure {
 							incrFuncs.add(incr2012);
 							cmlFuncs.add(cml2012);
 							chars.add(new PlotCurveCharacterstics(PlotLineType.DASHED, 3f, PRIOR_2012_COLOR));
+							
+							String priorPrefix = dynvalPrefix+".2012."+trtKey(targetTRT);
+							for (double mag : csvMags) {
+								if (mag-0.01 < cml2012.getMaxX()) {
+									int magIndex = cml2012.getClosestXIndex(mag);
+									double rate = cml2012.getY(magIndex);
+									if (rate > 0d)
+										dynvals.put(priorPrefix+".m"+oDF.format(mag)+".ri", riStr(rate));
+								}
+							}
 						}
 						
 						// locate uncertainties
@@ -348,13 +383,13 @@ public class CombinedMFDsFigure {
 						UncertainArbDiscFunc cml95 = new UncertainArbDiscFunc(cmlFractiles[3], cmlFractiles[1], cmlFractiles[5]);
 						UncertainArbDiscFunc cml68 = new UncertainArbDiscFunc(cmlFractiles[3], cmlFractiles[2], cmlFractiles[4]);
 						
-						processCSVsWithCml(cmlFractiles[0], "Total (minimum)", csvMags, rateCSV, riCSV);
-						processCSVsWithCml(cmlFractiles[1], "Total (2.5 %-ile)", csvMags, rateCSV, riCSV);
-						processCSVsWithCml(cmlFractiles[2], "Total (16 %-ile)", csvMags, rateCSV, riCSV);
-						processCSVsWithCml(cmlFractiles[3], "Total (50 %-ile)", csvMags, rateCSV, riCSV);
-						processCSVsWithCml(cmlFractiles[4], "Total (84 %-ile)", csvMags, rateCSV, riCSV);
-						processCSVsWithCml(cmlFractiles[5], "Total (97.5 %-ile)", csvMags, rateCSV, riCSV);
-						processCSVsWithCml(cmlFractiles[6], "Total (maximum)", csvMags, rateCSV, riCSV);
+						processCSVsWithCml(cmlFractiles[0], "Total (minimum)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.min");
+						processCSVsWithCml(cmlFractiles[1], "Total (2.5 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p2.5");
+						processCSVsWithCml(cmlFractiles[2], "Total (16 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p16");
+						processCSVsWithCml(cmlFractiles[3], "Total (50 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.median");
+						processCSVsWithCml(cmlFractiles[4], "Total (84 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p84");
+						processCSVsWithCml(cmlFractiles[5], "Total (97.5 %-ile)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.p97.5");
+						processCSVsWithCml(cmlFractiles[6], "Total (maximum)", csvMags, rateCSV, riCSV, myDynvals, dynvalPrefix+".sum.max");
 
 						incrExtrema.setName(null);
 						incrFuncs.add(incrExtrema);
@@ -421,6 +456,8 @@ public class CombinedMFDsFigure {
 					}
 				}
 			}
+			
+			LaTeXUtils.writeDynvalTable(dynvals, new File(outputDir, seisReg.name()+"_dynvals.csv"));
 		}
 	}
 	
@@ -457,15 +494,15 @@ public class CombinedMFDsFigure {
 	}
 	
 	private static void processCSVs(IncrementalMagFreqDist mfd, String name, double[] mags,
-			CSVFile<String> rateCSV, CSVFile<String> riCSV) {
+			CSVFile<String> rateCSV, CSVFile<String> riCSV, Map<String, String> dynvals, String dynvalPrefix) {
 		if (mfd == null || rateCSV == null)
 			return;
 		EvenlyDiscretizedFunc cml = mfd.getCumRateDistWithOffset();
-		processCSVsWithCml(cml, name, mags, rateCSV, riCSV);
+		processCSVsWithCml(cml, name, mags, rateCSV, riCSV, dynvals, dynvalPrefix);
 	}
 	
 	private static void processCSVsWithCml(DiscretizedFunc cmlMFD, String name, double[] mags,
-			CSVFile<String> rateCSV, CSVFile<String> riCSV) {
+			CSVFile<String> rateCSV, CSVFile<String> riCSV, Map<String, String> dynvals, String dynvalPrefix) {
 		if (cmlMFD == null || rateCSV == null)
 			return;
 		List<String> rateLine = new ArrayList<>();
@@ -476,17 +513,29 @@ public class CombinedMFDsFigure {
 			int index = cmlMFD.getClosestXIndex(mag);
 			double rate = cmlMFD.getY(index);
 			rateLine.add((float)rate+"");
-			double ri = 1d/rate;
-			if (ri > 10d)
-				riLine.add((int)Math.round(ri)+"");
-			else if (ri > 1d)
-				riLine.add(oDF.format(ri));
-			else if (ri > 0.1)
-				riLine.add(twoDF.format(ri));
-			else
-				riLine.add((float)ri+"");
+			riLine.add(riStr(rate));
+			if (dynvals != null && rate > 0d)
+				dynvals.put(dynvalPrefix+".m"+oDF.format(mag)+".ri", riStr(rate));
 		}
 		rateCSV.addLine(rateLine);
 		riCSV.addLine(riLine);
+	}
+	
+	private static String riStr(double rate) {
+		double ri = 1d/rate;
+		if (rate == 0d)
+			return "∞";
+		else if (ri > 10d)
+			return (int)Math.round(ri)+"";
+		else if (ri > 1d)
+			return oDF.format(ri);
+		else if (ri > 0.1)
+			return twoDF.format(ri);
+		else if (ri > 0.01)
+			return threeDF.format(ri);
+		else if (ri > 0.001)
+			return fourDF.format(ri);
+		else
+			return (float)ri+"";
 	}
 }

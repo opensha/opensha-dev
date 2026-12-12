@@ -21,8 +21,8 @@ public class NSHM27_PaperPaths {
 	
 	public static final File INV_DIR = new File("/home/kevin/OpenSHA/fss_inversions/");
 	
-	public static final String MODEL_DATE = "2026_11_06";
-	public static final String MODEL_SAMPLE_SUFFIX = "8192samples-sobol_scrambled";
+	public static final String MODEL_DATE = "2026_12_10";
+	public static final String MODEL_SAMPLE_SUFFIX = "2048samples-sobol_scrambled";
 	
 	public static final File AMSAM_SOL_DIR = new File(INV_DIR, MODEL_DATE+"-nshm27-AMSAM-"+MODEL_SAMPLE_SUFFIX);
 	public static final File GNMI_SOL_DIR = new File(INV_DIR, MODEL_DATE+"-nshm27-GNMI-"+MODEL_SAMPLE_SUFFIX);
@@ -99,6 +99,16 @@ public class NSHM27_PaperPaths {
 		};
 	}
 	
+	public static String trtKey(TectonicRegionType trt) {
+		return switch (trt) {
+		case ACTIVE_SHALLOW -> "crustal";
+		case SUBDUCTION_INTERFACE -> "interface";
+		case SUBDUCTION_SLAB -> "slab";
+		case VOLCANIC -> "volcanic";
+		default -> throw new IllegalArgumentException("Unexpected value: " + trt);
+		};
+	}
+	
 	public static Color OBS_RATE_COLOR = Colors.tab_brown.darker();
 	
 	public static Color PRIOR_2012_COLOR = Colors.tab_purple.darker();
@@ -109,6 +119,8 @@ public class NSHM27_PaperPaths {
 
 	public static DecimalFormat oneDF = new DecimalFormat("0.0");
 	public static DecimalFormat twoDF = new DecimalFormat("0.00");
+	public static DecimalFormat threeDF = new DecimalFormat("0.000");
+	public static DecimalFormat fourDF = new DecimalFormat("0.0000");
 	public static DecimalFormat oDF = new DecimalFormat("0.#");
 
 }

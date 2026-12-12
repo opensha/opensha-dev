@@ -20,6 +20,8 @@ import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoade
 import org.opensha.sha.faultSurface.utils.ptSrcCorr.PointSourceDistanceCorrections;
 import org.opensha.sha.util.TectonicRegionType;
 
+import static scratch.kevin.nshm27.figures.NSHM27_PaperPaths.trtKey;
+
 /**
  * Writes total and tectonic-regime-specific branch-averaged hazard jobs for an
  * NSHM27 multi-regime inversion. Gridded-only regimes use ONLY jobs, while
@@ -34,18 +36,18 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 	private static final String SOLUTION_FILE_DEFAULT = "results_branch_averaged.zip";
 
 	enum SourceType {
-		TOTAL(null, null, null),
-		CRUSTAL("crustal", "Crustal", TectonicRegionType.ACTIVE_SHALLOW),
-		INTERFACE("interface", "Subduction interface", TectonicRegionType.SUBDUCTION_INTERFACE),
-		SLAB("slab", "Subduction intraslab and outer rise", TectonicRegionType.SUBDUCTION_SLAB),
-		VOLCANIC("volcanic", "Volcanic", TectonicRegionType.VOLCANIC);
+		TOTAL(null, null),
+		CRUSTAL("Crustal", TectonicRegionType.ACTIVE_SHALLOW),
+		INTERFACE("Subduction interface", TectonicRegionType.SUBDUCTION_INTERFACE),
+		SLAB("Subduction intraslab and outer rise", TectonicRegionType.SUBDUCTION_SLAB),
+		VOLCANIC("Volcanic", TectonicRegionType.VOLCANIC);
 
 		final String directoryToken;
 		final String label;
 		final TectonicRegionType trt;
 
-		private SourceType(String directoryToken, String label, TectonicRegionType trt) {
-			this.directoryToken = directoryToken;
+		private SourceType(String label, TectonicRegionType trt) {
+			this.directoryToken = trt == null ? null : trtKey(trt);
 			this.label = label;
 			this.trt = trt;
 		}

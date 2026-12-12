@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.opensha.commons.data.CSVFile;
 import org.opensha.commons.util.DataUtils;
 import org.opensha.commons.util.FileUtils;
 
@@ -70,6 +71,46 @@ public class LaTeXUtils {
 	
 	public static String sanitizeForCommandName(String name) {
 		return name.replaceAll("[^a-zA-Z]", "");
+	}
+	
+	/**
+	 * Writes a key/value map to an <a href="https://github.com/kevinmilner/dynamicvalues">dynamicvalues</a> table 
+	 * (CSV file) that can be dynamically read in LaTeX. It is recommended to use a {@link LinkedHashMap} to preserve
+	 * ordering.
+	 * <p>
+	 * Values will be automatically escaped using {@link #escapeLaTeX(String)}; use
+	 * {@link #writeDynvalTable(Map, File, boolean)} to disable automatic escaping.
+	 * @param values
+	 * @param csvFile
+	 * @throws IOException
+	 */
+	public static void writeDynvalTable(Map<String, String> values, File csvFile) throws IOException {
+		writeDynvalTable(values, csvFile, true);
+	}
+	
+
+	
+	/**
+	 * Writes a key/value map to an <a href="https://github.com/kevinmilner/dynamicvalues">dynamicvalues</a> table 
+	 * (CSV file) that can be dynamically read in LaTeX. It is recommended to use a {@link LinkedHashMap} to preserve
+	 * ordering. 
+	 * <p>
+	 * Values will be automatically escaped using {@link #escapeLaTeX(String)} if escapeValue is true.
+	 * @param values
+	 * @param csvFile
+	 * @param escapeValue
+	 * @throws IOException
+	 */
+	public static void writeDynvalTable(Map<String, String> values, File csvFile, boolean escapeValue) throws IOException {
+		CSVFile<String> csv = new CSVFile<>(true);
+		csv.addLine("key", "value");
+		for (String key : values.keySet()) {
+			String value = values.get(key);
+			if (escapeValue)
+				value = escapeLaTeX(value);
+			csv.addLine(key, value);
+		}
+		csv.writeToFile(csvFile);
 	}
 
 	private static final Map<Character, String> LATEX_ESCAPE_MAP = new HashMap<>();
