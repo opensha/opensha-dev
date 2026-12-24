@@ -2192,7 +2192,7 @@ public class ETAS_HazardMapCalc {
 			List<Site> sites = null;
 			if (calcGridded || sol != null) {
 				// need sites
-				AttenuationRelationship gmpe = gmpeRef.instance(null);
+				ScalarIMR gmpe = gmpeRef.instance(null);
 				gmpe.setParamDefaults();
 				sites = fetchSites(region, provs, gmpe);
 			}

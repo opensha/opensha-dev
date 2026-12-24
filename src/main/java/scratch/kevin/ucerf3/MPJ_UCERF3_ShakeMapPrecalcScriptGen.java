@@ -32,6 +32,7 @@ import org.opensha.commons.param.Parameter;
 import org.opensha.commons.util.XMLUtils;
 import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.imr.AttenuationRelationship;
+import org.opensha.sha.imr.ScalarIMR;
 import org.opensha.sha.util.SiteTranslator;
 
 import com.google.common.base.Preconditions;
@@ -60,7 +61,7 @@ public class MPJ_UCERF3_ShakeMapPrecalcScriptGen {
 		int nodes = 34;
 		int hours = 24;
 		
-		AttenuationRelationship gmpe = AttenRelRef.NGAWest_2014_AVG_NOIDRISS.instance(null);
+		ScalarIMR gmpe = AttenRelRef.NGAWest_2014_AVG_NOIDRISS.instance(null);
 		gmpe.setParamDefaults();
 		
 		ArrayList<SiteData<?>> siteData = null;
@@ -173,7 +174,7 @@ public class MPJ_UCERF3_ShakeMapPrecalcScriptGen {
 		return siteData;
 	}
 	
-	public static void writeSitesXML(GriddedRegion reg, ArrayList<SiteData<?>> siteData, AttenuationRelationship gmpe, File sitesFile)
+	public static void writeSitesXML(GriddedRegion reg, ArrayList<SiteData<?>> siteData, ScalarIMR gmpe, File sitesFile)
 			throws IOException {
 		// prepare sites
 		List<Site> sites = Lists.newArrayList();
@@ -209,7 +210,7 @@ public class MPJ_UCERF3_ShakeMapPrecalcScriptGen {
 		System.out.println("done.");
 	}
 	
-	public static void writeGMPEFile(AttenuationRelationship gmpe, File gmpeFile) throws IOException {
+	public static void writeGMPEFile(ScalarIMR gmpe, File gmpeFile) throws IOException {
 		Document doc = XMLUtils.createDocumentWithRoot();
 		gmpe.toXMLMetadata(doc.getRootElement());
 		XMLUtils.writeDocumentToFile(gmpeFile, doc);

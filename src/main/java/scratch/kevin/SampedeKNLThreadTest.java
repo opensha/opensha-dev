@@ -18,6 +18,7 @@ import org.opensha.sha.earthquake.rupForecastImpl.Frankel96.Frankel96_Adjustable
 import org.opensha.sha.gui.infoTools.IMT_Info;
 import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.imr.AttenuationRelationship;
+import org.opensha.sha.imr.ScalarIMR;
 import org.opensha.sha.imr.param.IntensityMeasureParams.PGA_Param;
 import org.opensha.sha.imr.param.SiteParams.Vs30_Param;
 
@@ -90,7 +91,7 @@ public class SampedeKNLThreadTest {
 		
 		private AbstractERF erf;
 		private HazardCurveCalculator calc;
-		private AttenuationRelationship gmpe;
+		private ScalarIMR gmpe;
 		private Site site;
 
 		private Task(AbstractERF erf, AttenRelRef gmpeRef) {

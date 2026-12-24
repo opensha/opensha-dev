@@ -19,6 +19,7 @@ import org.opensha.commons.hpc.pbs.StampedeScriptWriter;
 import org.opensha.commons.hpc.pbs.USC_CARC_ScriptWriter;
 import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.imr.AttenuationRelationship;
+import org.opensha.sha.imr.ScalarIMR;
 
 import com.google.common.base.Preconditions;
 
@@ -88,7 +89,7 @@ public class MPJ_ETAS_HazardMapCalcScriptGen {
 		// for faults on the fly
 		String shakemapRunName = null;
 		AttenRelRef gmpeRef = AttenRelRef.NGAWest_2014_AVG_NOIDRISS;
-		AttenuationRelationship gmpe = gmpeRef.instance(null);
+		ScalarIMR gmpe = gmpeRef.instance(null);
 		gmpe.setParamDefaults();
 		boolean siteEffects = true;
 		boolean basinDepth = true;

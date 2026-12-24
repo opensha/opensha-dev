@@ -30,6 +30,7 @@ import org.opensha.sha.faultSurface.FaultSection;
 import org.opensha.sha.faultSurface.RuptureSurface;
 import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.imr.AttenuationRelationship;
+import org.opensha.sha.imr.ScalarIMR;
 import org.opensha.sha.imr.mod.ModAttenRelRef;
 import org.opensha.sha.imr.mod.ModAttenuationRelationship;
 import org.opensha.sha.imr.param.IntensityMeasureParams.PGA_Param;
@@ -146,7 +147,7 @@ public class JorgeShakeMapCalc {
 			trans = ComponentConverter.getConverter(Component.RotD50, Component.RotD100);
 		
 		for (AttenRelRef ref : refs) {
-			AttenuationRelationship imr;
+			ScalarIMR imr;
 			
 			if (directivity) {
 				imr = new ModAttenuationRelationship(ref, directivityModel);
