@@ -39,6 +39,7 @@ import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.imr.ScalarIMR;
 import org.opensha.sha.imr.attenRelImpl.nshmp.GroundMotionLogicTreeFilter;
 import org.opensha.sha.imr.attenRelImpl.nshmp.NSHMP_GMM_Wrapper;
+import org.opensha.sha.imr.attenRelImpl.nshmp.NSHMP_GMM_Wrapper.Options;
 import org.opensha.sha.imr.param.IntensityMeasureParams.PGA_Param;
 import org.opensha.sha.imr.param.IntensityMeasureParams.SA_Param;
 import org.opensha.sha.imr.param.OtherParams.SigmaTruncLevelParam;
@@ -78,7 +79,7 @@ public class SiteHazCompNSHMPHaz {
 		
 		NSHMP_GMM_Wrapper gmm = new NSHMP_GMM_Wrapper.WeightedCombination(
 				WeightedList.of(new WeightedValue<>(NshmpGmm.PRVI_2025_ACTIVE_CRUST, 0.5),
-				new WeightedValue<>(NshmpGmm.PRVI_2025_ACTIVE_CRUST_ADJUSTED, 0.5)), "Name", "Name");
+				new WeightedValue<>(NshmpGmm.PRVI_2025_ACTIVE_CRUST_ADJUSTED, 0.5)), Options.minimal("Name", "Name"));
 //		NSHMP_GMM_Wrapper gmm = new NSHMP_GMM_Wrapper.Single(NshmpGmm.TOTAL_TREE_PRVI_ACTIVE_CRUST_2025);
 //		gmm.setGroundMotionTreeFilter(new GroundMotionLogicTreeFilter.StringMatching(
 //				NshmpUsgsPrviBackbone2025.SIGMA_NGA_ID,

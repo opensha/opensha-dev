@@ -20,6 +20,7 @@ import org.opensha.sha.faultSurface.RuptureSurface;
 import org.opensha.sha.imr.AttenRelRef;
 import org.opensha.sha.imr.ScalarIMR;
 import org.opensha.sha.imr.attenRelImpl.nshmp.NSHMP_GMM_Wrapper;
+import org.opensha.sha.imr.attenRelImpl.nshmp.NSHMP_GMM_Wrapper.Options;
 import org.opensha.sha.imr.param.IntensityMeasureParams.PGA_Param;
 import org.opensha.sha.util.TectonicRegionType;
 
@@ -56,7 +57,7 @@ public class InterfacePointMagCutTests {
 //		NshmpGmm gmmRef = NshmpGmm.AG_20_GLOBAL_INTERFACE;
 //		NshmpGmm gmmRef = NshmpGmm.KBCG_20_GLOBAL_INTERFACE;
 		NshmpGmm gmmRef = NshmpGmm.PSBAH_20_GLOBAL_INTERFACE;
-		ScalarIMR gmm = new NSHMP_GMM_Wrapper.Single(gmmRef, gmmRef.toString(), gmmRef.name(), false, null);
+		ScalarIMR gmm = new NSHMP_GMM_Wrapper.Single(gmmRef, Options.forGmm(gmmRef, false));
 		gmm.setIntensityMeasure(PGA_Param.NAME);
 		
 		for (int q=0; q<quants.length; q++) {
