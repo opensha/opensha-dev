@@ -48,7 +48,7 @@ public class SlabDepthSaturationTests {
 		TectonicRegionType trt = CRUSTAL ? TectonicRegionType.ACTIVE_SHALLOW
 				: TectonicRegionType.SUBDUCTION_SLAB;
 		ScalarIMR gmm = (CRUSTAL ? AttenRelRef.USGS_NSHM23_ACTIVE
-				: AttenRelRef.USGS_NSHM27_TEMP_SLAB).get();
+				: AttenRelRef.USGS_NSHM27_SLAB).get();
 		gmm.setParamDefaults();
 
 		for (double magnitude : MAGNITUDES) {

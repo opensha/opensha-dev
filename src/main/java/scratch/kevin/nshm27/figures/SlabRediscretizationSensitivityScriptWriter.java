@@ -22,7 +22,7 @@ import org.opensha.sha.earthquake.param.IncludeBackgroundOption;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.NSHM27_GridSourceBuilder;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_DeclusteringAlgorithms;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.NSHM27_SeisSmoothingAlgorithms;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_InversionScriptWriter;
+import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.gmc.NSHM27_GMMs;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_SeismicityRegions;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_SeisPDF_Loader;
 import org.opensha.sha.faultSurface.utils.ptSrcCorr.PointSourceDistanceCorrections;
@@ -92,7 +92,7 @@ public class SlabRediscretizationSensitivityScriptWriter {
 		HazardConfig hazard = HazardConfig.builder()
 				.region(hazardRegion)
 				.sigmaTruncation(3d)
-				.gmpe(SLAB, NSHM27_InversionScriptWriter.GMM_SLAB)
+				.gmpe(SLAB, NSHM27_GMMs.SLAB_REF)
 				.vs30((double)VS30)
 				.periods(PERIODS)
 				.writeCurves(true)

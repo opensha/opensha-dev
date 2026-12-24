@@ -26,7 +26,7 @@ import org.opensha.sha.earthquake.faultSysSolution.mpj.MPJ_BranchAveragedHazardS
 import org.opensha.sha.earthquake.faultSysSolution.mpj.RunConfig;
 import org.opensha.sha.earthquake.param.IncludeBackgroundOption;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.NSHM27_GridSourceBuilder;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_InversionScriptWriter;
+import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.gmc.NSHM27_GMMs;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_SeismicityRegions;
 import org.opensha.sha.faultSurface.utils.ptSrcCorr.PointSourceDistanceCorrections;
 import org.opensha.sha.imr.AttenRelRef;
@@ -80,9 +80,9 @@ public class AmSamVolcanicTest {
 		HazardConfig hazard = HazardConfig.builder()
 				.region(hazardRegion)
 				.sigmaTruncation(3d)
-				.gmpe(NSHM27_InversionScriptWriter.GMM_ACTIVE)
-				.gmpe(NSHM27_InversionScriptWriter.GMM_INTERFACE)
-				.gmpe(NSHM27_InversionScriptWriter.GMM_SLAB)
+				.gmpe(NSHM27_GMMs.ACTIVE_REF)
+				.gmpe(NSHM27_GMMs.INTERFACE_REF)
+				.gmpe(NSHM27_GMMs.SLAB_REF)
 				.gmpe(VOLCANIC_GMM)
 				.vs30((double) VS30)
 				.periods(0d, 0.2d, 1d, 5d)

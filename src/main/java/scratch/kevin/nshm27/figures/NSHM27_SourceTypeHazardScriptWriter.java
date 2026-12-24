@@ -14,7 +14,7 @@ import org.opensha.sha.earthquake.faultSysSolution.mpj.MPJ_BranchAveragedHazardS
 import org.opensha.sha.earthquake.faultSysSolution.mpj.RunConfig;
 import org.opensha.sha.earthquake.faultSysSolution.util.FaultSysTools;
 import org.opensha.sha.earthquake.param.IncludeBackgroundOption;
-import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_InversionScriptWriter;
+import org.opensha.sha.earthquake.rupForecastImpl.nshm27.logicTree.gmc.NSHM27_GMMs;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_MapRegions;
 import org.opensha.sha.earthquake.rupForecastImpl.nshm27.util.NSHM27_RegionLoader.NSHM27_SeismicityRegions;
 import org.opensha.sha.faultSurface.utils.ptSrcCorr.PointSourceDistanceCorrections;
@@ -142,14 +142,14 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 		HazardConfig.Builder hazardBuilder = HazardConfig.builder()
 				.region(hazardRegion)
 				.sigmaTruncation(3d)
-				.gmpe(TectonicRegionType.ACTIVE_SHALLOW, NSHM27_InversionScriptWriter.GMM_ACTIVE)
-				.gmpe(TectonicRegionType.SUBDUCTION_INTERFACE, NSHM27_InversionScriptWriter.GMM_INTERFACE)
-				.gmpe(TectonicRegionType.SUBDUCTION_SLAB, NSHM27_InversionScriptWriter.GMM_SLAB)
+				.gmpe(TectonicRegionType.ACTIVE_SHALLOW, NSHM27_GMMs.ACTIVE_REF)
+				.gmpe(TectonicRegionType.SUBDUCTION_INTERFACE, NSHM27_GMMs.INTERFACE_REF)
+				.gmpe(TectonicRegionType.SUBDUCTION_SLAB, NSHM27_GMMs.SLAB_REF)
 				.vs30(VS30_DEFAULT)
 				.periods(PERIODS_DEFAULT)
 				.writeCurves(true);
 		if (sourceTypes.contains(SourceType.VOLCANIC))
-			hazardBuilder.gmpe(TectonicRegionType.VOLCANIC, NSHM27_InversionScriptWriter.GMM_VOLCANIC);
+			hazardBuilder.gmpe(TectonicRegionType.VOLCANIC, NSHM27_GMMs.VOLCANIC_REF);
 		HazardConfig hazard = hazardBuilder.forCMD(cmd).build();
 
 		List<String> outputNameAdds = new ArrayList<>();
