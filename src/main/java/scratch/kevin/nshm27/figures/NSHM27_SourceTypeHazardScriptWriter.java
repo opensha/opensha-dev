@@ -94,16 +94,16 @@ public class NSHM27_SourceTypeHazardScriptWriter {
 			
 //			NSHM27_SeismicityRegions region = NSHM27_SeismicityRegions.AMSAM;
 			NSHM27_SeismicityRegions region = NSHM27_SeismicityRegions.GNMI;
-			String date = "2026_12_10";
-//			int samples = 8192;
-			int samples = 2048;
+			String date = "2026_12_24";
+			int samples = 8192;
+//			int samples = 2048;
 			
 			String inputName = date+"-nshm27-"+region.name()+"-"+samples+"samples-sobol_scrambled";
 			args = new String[] {
 					"--region", region.name(),
 					"--input-dir-name", inputName,
 					
-//					"--vs30", "260",
+					"--vs30", "260",
 					
 					"--local-dir", "/home/kevin/OpenSHA/fss_inversions",
 					
